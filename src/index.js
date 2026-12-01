@@ -23,13 +23,31 @@ const anthropic = new Anthropic({
 const app = express();
 const PORT = 3000;
 
-// 【修正】Vite（ポート5173）およびChrome拡張機能からのリクエストとCookie・セッション情報を許可
+// 【修正】Vercel（本番・プレビュー）・Vite（ポート5173）・Chrome拡張機能からのリクエストとCookie・セッション情報を許可
+const ALLOWED_ORIGINS = new Set([
+  'https://cross-border-ec-finder.vercel.app',
+  'https://cross-border-ec-finder-6aemcolgg-fugaoyongren-1122s-projects.vercel.app',
+  'http://localhost:5173',
+  'http://localhost:3000',
+]);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  if (origin.startsWith('chrome-extension://')) return true;
+  // Vercel のプレビューデプロイ用URL（cross-border-ec-finder...vercel.app）
+  if (/^https:\/\/cross-border-ec-finder(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
+    return true;
+  }
+  return false;
+}
+
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || origin.startsWith('chrome-extension://') || origin === 'http://localhost:5173') {
+    if (isAllowedOrigin(origin)) {
       callback(null, true);
     } else {
-      callback(new Error('Not allowed by CORS'));
+      callback(new Error(`Not allowed by CORS: ${origin}`));
     }
   },
   credentials: true
