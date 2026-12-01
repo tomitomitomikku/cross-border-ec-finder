@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '${API_BASE_URL}';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -18,7 +18,7 @@ export default function MyPage() {
   useEffect(() => {
     async function loadFavorites() {
       try {
-        const res = await fetch('${API_BASE_URL}/api/favorites', {
+        const res = await fetch(`${API_BASE_URL}/api/favorites`, {
           credentials: 'include' // セッションを送信して認証を通す
         });
         if (!res.ok) {
@@ -57,7 +57,7 @@ export default function MyPage() {
   // ログアウト処理を追加
   const handleLogout = async () => {
     try {
-      await fetch('${API_BASE_URL}/api/logout', {
+      await fetch(`${API_BASE_URL}/api/logout`, {
         method: 'POST',
         credentials: 'include'
       });

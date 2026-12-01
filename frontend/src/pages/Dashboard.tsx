@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '${API_BASE_URL}';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -74,7 +74,7 @@ export default function Dashboard() {
   useEffect(() => {
     async function fetchRate() {
       try {
-        const res = await fetch('${API_BASE_URL}/api/exchange-rate');
+        const res = await fetch(`${API_BASE_URL}/api/exchange-rate`);
         const data = await res.json();
         if (data && data.usdToJpy) {
           setExchangeRate(data.usdToJpy.toFixed(2));
@@ -88,7 +88,7 @@ export default function Dashboard() {
 
   const handleLogout = async () => {
     try {
-      await fetch('${API_BASE_URL}/api/logout', {
+      await fetch(`${API_BASE_URL}/api/logout`, {
         method: 'POST',
         credentials: 'include'
       });
@@ -115,7 +115,7 @@ export default function Dashboard() {
     let auctions: Record<string, string> = {};
 
     try {
-      const smartRes = await fetch('${API_BASE_URL}/api/smart-search', {
+      const smartRes = await fetch(`${API_BASE_URL}/api/smart-search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: keyword, scope: 'global' }),
@@ -155,7 +155,7 @@ export default function Dashboard() {
     setMarketResult(null);
 
     try {
-      const res = await fetch('${API_BASE_URL}/api/market-price', {
+      const res = await fetch(`${API_BASE_URL}/api/market-price`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: keyword }),
@@ -171,7 +171,7 @@ export default function Dashboard() {
 
   const handleFavorite = async (url: string, siteName: string) => {
     try {
-      const res = await fetch('${API_BASE_URL}/api/favorites', {
+      const res = await fetch(`${API_BASE_URL}/api/favorites`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ keyword, url, siteName }),
