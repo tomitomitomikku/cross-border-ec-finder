@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
@@ -27,6 +27,9 @@ interface MarketPriceResult {
   note?: string;
 }
 
+// ==========================================
+// 1. 限界0.85秒バトル（既存ゲーム）
+// ==========================================
 interface NumberGate {
   label: string;
   apply: (n: number) => number;
@@ -56,16 +59,15 @@ const ENEMIES = [
   { name: '伝説のオーバーロード', power: 35000 }
 ];
 
-const TURN_LIMIT_MS = 850; // 人間の限界 0.85秒
+const TURN_LIMIT_MS = 850;
 
 function pickLimitGates(): NumberGate[] {
-  // 4択のうち正解（プラス）は1つだけ、残り3つはすべてトラップ
   const oneGood = GOOD_GATES[Math.floor(Math.random() * GOOD_GATES.length)];
   const threeTraps = [...TRAP_GATES].sort(() => Math.random() - 0.5).slice(0, 3);
   return [oneGood, ...threeTraps].sort(() => Math.random() - 0.5);
 }
 
-function NumberGateWaitingGame() {
+function NumberGateBattleGame() {
   const [value, setValue] = useState<number>(1);
   const [step, setStep] = useState<number>(0);
   const [stage, setStage] = useState<number>(0);
@@ -75,12 +77,10 @@ function NumberGateWaitingGame() {
   const [log, setLog] = useState<string>('0.85秒以内に唯一の正解ゲートを射抜け！');
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
 
-  // 3手ごとに敵バトル発生
   const isBattleTurn = step > 0 && step % 3 === 0;
   const currentEnemy = ENEMIES[stage % ENEMIES.length];
   const enemyPower = currentEnemy.power * (Math.floor(stage / ENEMIES.length) + 1);
 
-  // ゲート選択ターン中の 0.85秒カウントダウン（時間切れ即死）
   useEffect(() => {
     if (isGameOver || isBattleTurn) return;
 
@@ -142,24 +142,12 @@ function NumberGateWaitingGame() {
   const timeRatio = Math.max(0, Math.min(100, (timeLeftMs / TURN_LIMIT_MS) * 100));
 
   return (
-    <div
-      style={{
-        marginTop: '14px',
-        padding: '16px',
-        background: '#ffffff',
-        color: '#1b1b1b',
-        border: '1px solid #1b2a4a',
-        borderRadius: '8px'
-      }}
-    >
+    <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.95em' }}>
-          検索待ちミニゲーム：限界0.85秒バトル（撃破数: {stage}）
-        </strong>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>限界0.85秒バトル（撃破数: {stage}）</strong>
         <span style={{ fontSize: '0.8em', color: '#706a5a' }}>最大戦力: {best}</span>
       </div>
 
-      {/* 0.85秒タイマーバー */}
       {!isGameOver && !isBattleTurn && (
         <div style={{ marginBottom: '8px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75em', color: '#b23a2e', fontWeight: 'bold' }}>
@@ -167,22 +155,16 @@ function NumberGateWaitingGame() {
             <span>{(timeLeftMs / 1000).toFixed(2)} 秒</span>
           </div>
           <div style={{ width: '100%', height: '8px', background: '#eee', borderRadius: '4px', overflow: 'hidden', marginTop: '2px' }}>
-            <div
-              style={{
-                width: `${timeRatio}%`,
-                height: '100%',
-                background: timeRatio > 40 ? '#1b2a4a' : '#b23a2e'
-              }}
-            />
+            <div style={{ width: `${timeRatio}%`, height: '100%', background: timeRatio > 40 ? '#1b2a4a' : '#b23a2e' }} />
           </div>
         </div>
       )}
 
-      <div style={{ textAlign: 'center', margin: '10px 0' }}>
+      <div style={{ textAlign: 'center', margin: '8px 0' }}>
         <div style={{ fontSize: '0.8em', color: '#706a5a' }}>
           次の敵: {currentEnemy.name}（必要戦力: {enemyPower}）
         </div>
-        <div style={{ fontSize: '2em', fontWeight: 'bold', color: '#1b2a4a', margin: '4px 0' }}>
+        <div style={{ fontSize: '1.8em', fontWeight: 'bold', color: '#1b2a4a', margin: '4px 0' }}>
           自分の戦力: {value}
         </div>
         <div style={{ fontSize: '0.85em', color: isGameOver ? '#b23a2e' : '#2d6a2d', fontWeight: 'bold' }}>
@@ -191,88 +173,526 @@ function NumberGateWaitingGame() {
       </div>
 
       {isGameOver ? (
-        <div style={{ textAlign: 'center', marginTop: '12px' }}>
+        <div style={{ textAlign: 'center', marginTop: '10px' }}>
           <button
             type="button"
             onClick={resetGame}
-            style={{
-              padding: '10px 24px',
-              fontSize: '1em',
-              fontWeight: 'bold',
-              background: '#b23a2e',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
+            style={{ padding: '10px 24px', fontSize: '0.95em', fontWeight: 'bold', background: '#b23a2e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
           >
             即リトライ
           </button>
         </div>
       ) : isBattleTurn ? (
-        <div style={{ textAlign: 'center', marginTop: '12px' }}>
+        <div style={{ textAlign: 'center', marginTop: '10px' }}>
           <button
             type="button"
             onClick={fightEnemy}
-            style={{
-              width: '100%',
-              padding: '12px',
-              fontSize: '1.1em',
-              fontWeight: 'bold',
-              background: value >= enemyPower ? '#b23a2e' : '#555555',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
+            style={{ width: '100%', padding: '12px', fontSize: '1.05em', fontWeight: 'bold', background: value >= enemyPower ? '#b23a2e' : '#555', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
           >
             ⚔️ {currentEnemy.name}（{enemyPower}）と戦う！
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginTop: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginTop: '10px' }}>
           {gates.map((gate, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => chooseGate(gate)}
-              style={{
-                padding: '14px 6px',
-                fontSize: '1.1em',
-                fontWeight: 'bold',
-                background: '#f8fafc',
-                color: '#1b2a4a',
-                border: '2px solid #1b2a4a',
-                borderRadius: '6px',
-                cursor: 'pointer'
-              }}
+              style={{ padding: '14px 6px', fontSize: '1.1em', fontWeight: 'bold', background: '#f8fafc', color: '#1b2a4a', border: '2px solid #1b2a4a', borderRadius: '6px', cursor: 'pointer' }}
             >
               {gate.label}
             </button>
           ))}
         </div>
       )}
-
-      <div style={{ marginTop: '10px', textAlign: 'right' }}>
-        <button
-          type="button"
-          onClick={resetGame}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#706a5a',
-            fontSize: '0.8em',
-            textDecoration: 'underline',
-            cursor: 'pointer'
-          }}
-        >
-          リセット
-        </button>
-      </div>
     </div>
   );
 }
 
+// ==========================================
+// 2. 偽サイト・転売ヤー叩き（もぐら叩き風）
+// ==========================================
+type MoleTarget = 'reseller' | 'fake' | 'trusted' | null;
+
+function ResellerWhackGame() {
+  const [cells, setCells] = useState<MoleTarget[]>(Array(9).fill(null));
+  const [score, setScore] = useState<number>(0);
+  const [timeLeft, setTimeLeft] = useState<number>(10);
+  const [isFinished, setIsFinished] = useState<boolean>(false);
+  const [statusMsg, setStatusMsg] = useState<string>('「転売ヤー」「偽サイト」を叩け！（優良店は叩くな！）');
+
+  useEffect(() => {
+    if (isFinished) return;
+
+    const countdown = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(countdown);
+          setIsFinished(true);
+          setCells(Array(9).fill(null));
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    const spawner = window.setInterval(() => {
+      const nextCells: MoleTarget[] = Array(9).fill(null);
+      const count = Math.random() < 0.5 ? 2 : 3;
+      const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, count);
+      indices.forEach((idx) => {
+        const r = Math.random();
+        nextCells[idx] = r < 0.45 ? 'reseller' : r < 0.8 ? 'fake' : 'trusted';
+      });
+      setCells(nextCells);
+    }, 550);
+
+    return () => {
+      window.clearInterval(countdown);
+      window.clearInterval(spawner);
+    };
+  }, [isFinished]);
+
+  const hitCell = (idx: number) => {
+    if (isFinished) return;
+    const target = cells[idx];
+    if (!target) return;
+
+    const updated = [...cells];
+    updated[idx] = null;
+    setCells(updated);
+
+    if (target === 'reseller') {
+      setScore((s) => s + 10);
+      setStatusMsg('転売ヤー撃退！ +10点');
+    } else if (target === 'fake') {
+      setScore((s) => s + 15);
+      setStatusMsg('偽サイト通報成功！ +15点');
+    } else {
+      setScore((s) => Math.max(0, s - 20));
+      setStatusMsg('誤爆！優良ショップを叩いてしまった… -20点');
+    }
+  };
+
+  const restart = () => {
+    setScore(0);
+    setTimeLeft(10);
+    setIsFinished(false);
+    setCells(Array(9).fill(null));
+    setStatusMsg('「転売ヤー」「偽サイト」を叩け！（優良店は叩くな！）');
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>偽サイト・転売ヤー叩き</strong>
+        <span style={{ fontSize: '0.85em', fontWeight: 'bold', color: '#b23a2e' }}>
+          残り {timeLeft}秒 / スコア: {score}点
+        </span>
+      </div>
+      <div style={{ textAlign: 'center', fontSize: '0.8em', color: '#706a5a', marginBottom: '8px' }}>{statusMsg}</div>
+
+      {isFinished ? (
+        <div style={{ textAlign: 'center', padding: '16px 0' }}>
+          <div style={{ fontSize: '1.3em', fontWeight: 'bold', color: '#1b2a4a', marginBottom: '10px' }}>
+            最終スコア: {score} 点！
+          </div>
+          <button
+            type="button"
+            onClick={restart}
+            style={{ padding: '8px 20px', background: '#1b2a4a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+          >
+            もう一度叩く
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+          {cells.map((cell, idx) => {
+            const label =
+              cell === 'reseller' ? '🤖 転売ヤー' : cell === 'fake' ? '⚠️ 偽サイト' : cell === 'trusted' ? '🛡️ 優良店' : '・';
+            const bg =
+              cell === 'reseller' ? '#fbe4e2' : cell === 'fake' ? '#fff3cd' : cell === 'trusted' ? '#e3f0e3' : '#f4f4f4';
+            const color =
+              cell === 'reseller' ? '#b23a2e' : cell === 'fake' ? '#8a6d1d' : cell === 'trusted' ? '#2d6a2d' : '#bbb';
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => hitCell(idx)}
+                style={{
+                  height: '52px',
+                  fontSize: '0.9em',
+                  fontWeight: 'bold',
+                  background: bg,
+                  color,
+                  border: '1px solid #ccc',
+                  borderRadius: '6px',
+                  cursor: cell ? 'pointer' : 'default'
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 3. 限界タイミング目押し（ジャスト 1.00 秒）
+// ==========================================
+function JustStopGame() {
+  const [running, setRunning] = useState<boolean>(true);
+  const [elapsedMs, setElapsedMs] = useState<number>(0);
+  const [bestDiff, setBestDiff] = useState<number | null>(null);
+  const startRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (!running) return;
+    startRef.current = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsedMs(Date.now() - startRef.current);
+    }, 10);
+    return () => window.clearInterval(timer);
+  }, [running]);
+
+  const handleStopOrRetry = () => {
+    if (running) {
+      const finalMs = Date.now() - startRef.current;
+      setElapsedMs(finalMs);
+      setRunning(false);
+      const diff = Math.abs(finalMs - 1000);
+      if (bestDiff === null || diff < bestDiff) {
+        setBestDiff(diff);
+      }
+    } else {
+      setElapsedMs(0);
+      setRunning(true);
+    }
+  };
+
+  const currentSec = (elapsedMs / 1000).toFixed(2);
+  const diffMs = Math.abs(elapsedMs - 1000);
+  const rank =
+    diffMs <= 10
+      ? '神業！誤差 ±0.01秒以内！'
+      : diffMs <= 30
+      ? '超人レベル！ほぼジャスト！'
+      : diffMs <= 80
+      ? '惜しい！あと少し！'
+      : 'ズレすぎ！もう一度挑戦しよう';
+
+  return (
+    <div style={{ textAlign: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>限界ジャスト目押し（目標: 1.00 秒）</strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>
+          自己ベスト誤差: {bestDiff !== null ? `±${(bestDiff / 1000).toFixed(2)}秒` : '-'}
+        </span>
+      </div>
+
+      <div style={{ fontSize: '2.4em', fontWeight: 'bold', color: running ? '#1b2a4a' : diffMs <= 30 ? '#b23a2e' : '#333', margin: '10px 0' }}>
+        {running && elapsedMs > 550 ? '?.?? 秒' : `${currentSec} 秒`}
+      </div>
+      <div style={{ fontSize: '0.8em', color: '#706a5a', marginBottom: '12px' }}>
+        {running ? '0.55秒を過ぎると表示が隠れる！体内時計で 1.00秒 を狙え！' : `${rank}（誤差 ${(diffMs / 1000).toFixed(2)}秒）`}
+      </div>
+
+      <button
+        type="button"
+        onClick={handleStopOrRetry}
+        style={{
+          width: '100%',
+          padding: '12px',
+          fontSize: '1.05em',
+          fontWeight: 'bold',
+          background: running ? '#b23a2e' : '#1b2a4a',
+          color: '#fff',
+          border: 'none',
+          borderRadius: '6px',
+          cursor: 'pointer'
+        }}
+      >
+        {running ? 'ストップ！' : 'もう一回チャレンジ'}
+      </button>
+    </div>
+  );
+}
+
+// ==========================================
+// 4. 高速仕分けコンボ（国内 vs 海外）
+// ==========================================
+const SORT_ITEMS = [
+  { name: 'ヤフオク!', type: 'domestic' as const },
+  { name: 'メルカリ', type: 'domestic' as const },
+  { name: '楽天市場', type: 'domestic' as const },
+  { name: 'eBay', type: 'overseas' as const },
+  { name: 'Etsy', type: 'overseas' as const },
+  { name: 'AliExpress', type: 'overseas' as const }
+];
+
+function FastSortingGame() {
+  const [current, setCurrent] = useState(() => SORT_ITEMS[Math.floor(Math.random() * SORT_ITEMS.length)]);
+  const [combo, setCombo] = useState<number>(0);
+  const [maxCombo, setMaxCombo] = useState<number>(0);
+  const [timeLeftMs, setTimeLeftMs] = useState<number>(900);
+  const [isGameOver, setIsGameOver] = useState<boolean>(false);
+  const [msg, setMsg] = useState<string>('0.9秒以内に「国内」か「海外」へ仕分けろ！');
+
+  useEffect(() => {
+    if (isGameOver) return;
+    setTimeLeftMs(900);
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      const remain = Math.max(0, 900 - (Date.now() - start));
+      setTimeLeftMs(remain);
+      if (remain <= 0) {
+        window.clearInterval(timer);
+        setIsGameOver(true);
+        setMsg('時間切れ！仕分けスピードが追いつかなかった…');
+      }
+    }, 16);
+    return () => window.clearInterval(timer);
+  }, [combo, isGameOver]);
+
+  const answer = (choice: 'domestic' | 'overseas') => {
+    if (isGameOver) return;
+    if (choice === current.type) {
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      if (nextCombo > maxCombo) setMaxCombo(nextCombo);
+      setCurrent(SORT_ITEMS[Math.floor(Math.random() * SORT_ITEMS.length)]);
+      setMsg(`正解！ ${nextCombo} 連続コンボ！`);
+    } else {
+      setIsGameOver(true);
+      setMsg(`ミス！ ${current.name} は「${current.type === 'domestic' ? '国内' : '海外'}」サイトです`);
+    }
+  };
+
+  const reset = () => {
+    setCombo(0);
+    setIsGameOver(false);
+    setCurrent(SORT_ITEMS[Math.floor(Math.random() * SORT_ITEMS.length)]);
+    setMsg('0.9秒以内に「国内」か「海外」へ仕分けろ！');
+  };
+
+  return (
+    <div style={{ textAlign: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>高速サイト仕分け（{combo} コンボ）</strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>最大コンボ: {maxCombo}</span>
+      </div>
+
+      {!isGameOver && (
+        <div style={{ width: '100%', height: '6px', background: '#eee', borderRadius: '4px', overflow: 'hidden', marginBottom: '8px' }}>
+          <div style={{ width: `${(timeLeftMs / 900) * 100}%`, height: '100%', background: '#b23a2e' }} />
+        </div>
+      )}
+
+      <div style={{ fontSize: '1.6em', fontWeight: 'bold', color: '#1b2a4a', margin: '10px 0' }}>
+        {current.name}
+      </div>
+      <div style={{ fontSize: '0.8em', color: isGameOver ? '#b23a2e' : '#2d6a2d', fontWeight: 'bold', marginBottom: '10px' }}>
+        {msg}
+      </div>
+
+      {isGameOver ? (
+        <button
+          type="button"
+          onClick={reset}
+          style={{ padding: '10px 24px', background: '#b23a2e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+        >
+          即リトライ
+        </button>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <button
+            type="button"
+            onClick={() => answer('domestic')}
+            style={{ padding: '12px', fontSize: '1.05em', fontWeight: 'bold', background: '#f8fafc', color: '#1b2a4a', border: '2px solid #1b2a4a', borderRadius: '6px', cursor: 'pointer' }}
+          >
+            🇯🇵 国内サイト
+          </button>
+          <button
+            type="button"
+            onClick={() => answer('overseas')}
+            style={{ padding: '12px', fontSize: '1.05em', fontWeight: 'bold', background: '#f8fafc', color: '#b23a2e', border: '2px solid #b23a2e', borderRadius: '6px', cursor: 'pointer' }}
+          >
+            🌎 海外サイト
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 5. 瞬間暗算フラッシュ（0.6秒記憶＆4択）
+// ==========================================
+function FlashMentalMathGame() {
+  const [nums, setNums] = useState<number[]>([]);
+  const [options, setOptions] = useState<number[]>([]);
+  const [phase, setPhase] = useState<'flash' | 'answer' | 'result'>('flash');
+  const [streak, setStreak] = useState<number>(0);
+  const [feedback, setFeedback] = useState<string>('');
+
+  const startRound = () => {
+    const a = Math.floor(Math.random() * 25) + 5;
+    const b = Math.floor(Math.random() * 25) + 5;
+    const c = Math.floor(Math.random() * 25) + 5;
+    const sum = a + b + c;
+    const wrongSet = new Set<number>();
+    while (wrongSet.size < 3) {
+      const offset = (Math.floor(Math.random() * 7) - 3) * (Math.random() < 0.5 ? 1 : 2);
+      if (offset !== 0 && sum + offset > 0) {
+        wrongSet.add(sum + offset);
+      }
+    }
+    setNums([a, b, c]);
+    setOptions([sum, ...Array.from(wrongSet)].sort(() => Math.random() - 0.5));
+    setPhase('flash');
+    setFeedback('');
+  };
+
+  useEffect(() => {
+    startRound();
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'flash') return;
+    const timer = window.setTimeout(() => {
+      setPhase('answer');
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [phase, nums]);
+
+  const correctSum = nums.reduce((acc, v) => acc + v, 0);
+
+  const chooseAnswer = (val: number) => {
+    if (phase !== 'answer') return;
+    setPhase('result');
+    if (val === correctSum) {
+      setStreak((s) => s + 1);
+      setFeedback(`正解！ ${nums.join(' + ')} = ${correctSum}`);
+    } else {
+      setStreak(0);
+      setFeedback(`不正解… 正解は ${nums.join(' + ')} = ${correctSum} でした`);
+    }
+  };
+
+  return (
+    <div style={{ textAlign: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>瞬間暗算フラッシュ（0.6秒記憶）</strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>連続正解: {streak}</span>
+      </div>
+
+      {phase === 'flash' ? (
+        <div style={{ fontSize: '1.8em', fontWeight: 'bold', color: '#b23a2e', padding: '16px 0' }}>
+          {nums.join('   +   ')}
+        </div>
+      ) : phase === 'answer' ? (
+        <div>
+          <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '10px' }}>さっきの3つの数字の合計は？</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+            {options.map((opt, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => chooseAnswer(opt)}
+                style={{ padding: '12px 6px', fontSize: '1.1em', fontWeight: 'bold', background: '#f8fafc', color: '#1b2a4a', border: '2px solid #1b2a4a', borderRadius: '6px', cursor: 'pointer' }}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div style={{ fontSize: '0.95em', fontWeight: 'bold', color: feedback.startsWith('正解') ? '#2d6a2d' : '#b23a2e', margin: '10px 0' }}>
+            {feedback}
+          </div>
+          <button
+            type="button"
+            onClick={startRound}
+            style={{ padding: '8px 20px', background: '#1b2a4a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+          >
+            次の問題へ
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// ミニゲーム切り替えコンテナ
+// ==========================================
+type MiniGameId = 'battle' | 'whack' | 'just' | 'sort' | 'flash';
+
+const GAME_TABS: { id: MiniGameId; label: string }[] = [
+  { id: 'battle', label: '0.85秒バトル' },
+  { id: 'whack', label: '転売ヤー叩き' },
+  { id: 'just', label: '1.00秒目押し' },
+  { id: 'sort', label: '高速仕分け' },
+  { id: 'flash', label: '瞬間暗算' }
+];
+
+function WaitingMiniGameHub() {
+  const [selectedGame, setSelectedGame] = useState<MiniGameId>('battle');
+
+  return (
+    <div
+      style={{
+        marginTop: '14px',
+        padding: '14px',
+        background: '#ffffff',
+        color: '#1b1b1b',
+        border: '1px solid #1b2a4a',
+        borderRadius: '8px'
+      }}
+    >
+      {/* ゲーム切り替えタブ */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', borderBottom: '1px solid #ddd', paddingBottom: '10px', marginBottom: '12px' }}>
+        {GAME_TABS.map((tab) => {
+          const active = selectedGame === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSelectedGame(tab.id)}
+              style={{
+                padding: '5px 10px',
+                fontSize: '0.8em',
+                fontWeight: active ? 'bold' : 'normal',
+                background: active ? '#1b2a4a' : '#f4f4f4',
+                color: active ? '#ffffff' : '#1b1b1b',
+                border: '1px solid #1b2a4a',
+                borderRadius: '4px',
+                cursor: 'pointer'
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedGame === 'battle' && <NumberGateBattleGame />}
+      {selectedGame === 'whack' && <ResellerWhackGame />}
+      {selectedGame === 'just' && <JustStopGame />}
+      {selectedGame === 'sort' && <FastSortingGame />}
+      {selectedGame === 'flash' && <FlashMentalMathGame />}
+    </div>
+  );
+}
+
+// ==========================================
+// メイン Dashboard コンポーネント
+// ==========================================
 const siteNames: Record<string, string> = {
   yahooAuction: "ヤフオク!",
   ebaySold: "eBay(過去の落札)",
@@ -477,6 +897,13 @@ export default function Dashboard() {
         <button type="button" onClick={() => { setKeyword(''); setHasSearched(false); setMarketResult(null); }} style={{ padding: '10px 20px', background: 'none', border: '1px solid #333', borderRadius: '4px', cursor: 'pointer' }}>リセット</button>
       </form>
 
+      {marketLoading && (
+        <div style={{ margin: '12px 0' }}>
+          <div style={{ color: '#706a5a' }}>相場を調査中です、少々お待ちください…</div>
+          <WaitingMiniGameHub />
+        </div>
+      )}
+
       {marketResult && (
         <div style={{ border: '2px solid #333', background: '#fff', padding: '18px', marginBottom: '20px', borderRadius: '4px' }}>
           {!marketResult.sufficient ? (
@@ -499,7 +926,7 @@ export default function Dashboard() {
       {loading && (
         <div style={{ margin: '12px 0' }}>
           <div style={{ color: '#706a5a' }}>検索中です、少々お待ちください…</div>
-          <NumberGateWaitingGame />
+          <WaitingMiniGameHub />
         </div>
       )}
 
