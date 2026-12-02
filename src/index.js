@@ -21,6 +21,7 @@ const anthropic = new Anthropic({
 });
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = 3000;
 
 // 【修正】Vercel（本番・プレビュー）・Vite（ポート5173）・Chrome拡張機能からのリクエストとCookie・セッション情報を許可
@@ -61,6 +62,17 @@ app.use(session({
   saveUninitialized: false
 }));
 app.use(express.static('public'));
+
+// ---- ログイン試行回数制限（4回失敗で1時間ロック） ----
+const MAX_LOGIN_ATTEMPTS = 4;
+const LOGIN_LOCK_SEC = 60 * 60; // 1時間（3600秒）
+const LOGIN_LOCK_MS = LOGIN_LOCK_SEC * 1000;
+const loginAttemptMap = new Map();
+
+function getLoginAttemptKey(req, email) {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  return `${ip}:${String(email || '').trim().toLowerCase()}`;
+}
 
 // ---- 検索範囲(domestic=国内 / global=国内外 / overseas=国外) ----
 const ALLOWED_SCOPES = ['domestic', 'global', 'overseas'];
@@ -561,16 +573,71 @@ app.post('/api/signup', async (req, res) => {
 
 app.post('/api/login', async (req, res) => {
   const { email, password } = req.body;
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  if (!email || !password) {
+    return res.status(400).json({ error: 'メールアドレスとパスワードが必要です' });
+  }
 
+  const attemptKey = getLoginAttemptKey(req, email);
+  const now = Date.now();
+  const currentAttempt = loginAttemptMap.get(attemptKey);
+
+  // すでにロック中の場合
+  if (currentAttempt?.blockedUntil && now < currentAttempt.blockedUntil) {
+    const retryAfterSec = Math.ceil((currentAttempt.blockedUntil - now) / 1000);
+    return res.status(429).json({
+      error: 'ログイン試行回数の上限（4回）に達したため、1時間ログインを制限しています。',
+      retryAfterSec
+    });
+  }
+
+  // ロック期限が切れていれば削除
+  if (currentAttempt?.blockedUntil && now >= currentAttempt.blockedUntil) {
+    loginAttemptMap.delete(attemptKey);
+  }
+
+  const recordFailure = () => {
+    const prev = loginAttemptMap.get(attemptKey);
+    const nextCount = (prev?.count || 0) + 1;
+
+    if (nextCount >= MAX_LOGIN_ATTEMPTS) {
+      loginAttemptMap.set(attemptKey, {
+        count: nextCount,
+        blockedUntil: now + LOGIN_LOCK_MS
+      });
+      return res.status(429).json({
+        error: 'ログイン試行回数の上限（4回）に達したため、1時間ログインを制限しています。',
+        retryAfterSec: LOGIN_LOCK_SEC
+      });
+    }
+
+    loginAttemptMap.set(attemptKey, {
+      count: nextCount,
+      blockedUntil: null
+    });
+
+    const remainingBeforeLock = MAX_LOGIN_ATTEMPTS - nextCount;
+    const hint =
+      remainingBeforeLock === 1
+        ? '（あと1回失敗すると1時間ログインできなくなります）'
+        : `（あと${remainingBeforeLock}回で1時間の制限がかかります）`;
+
+    return res.status(401).json({
+      error: `メールアドレスまたはパスワードが違います。${hint}`
+    });
+  };
+
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
   if (!user) {
-    return res.status(401).json({ error: 'メールアドレスまたはパスワードが違います' });
+    return recordFailure();
   }
 
   const isValid = await bcrypt.compare(password, user.password_hash);
   if (!isValid) {
-    return res.status(401).json({ error: 'メールアドレスまたはパスワードが違います' });
+    return recordFailure();
   }
+
+  // ログイン成功時は失敗カウントをリセット
+  loginAttemptMap.delete(attemptKey);
 
   req.session.userId = user.id;
   res.json({ message: 'ログインしました' });
