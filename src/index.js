@@ -1,9 +1,10 @@
 require('dotenv').config();
 const express = require('express');
-const cors = require('cors'); // 追加：CORS対応
+const cors = require('cors');
 const session = require('express-session');
+const pgSession = require('connect-pg-simple')(session);
 const bcrypt = require('bcrypt');
-const db = require('./db');
+const { pool, query, initDatabase } = require('./db');
 const Anthropic = require('@anthropic-ai/sdk');
 
 // ==========================================================
@@ -22,9 +23,11 @@ const anthropic = new Anthropic({
 
 const app = express();
 app.set('trust proxy', 1);
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-// 【修正】Vercel（本番・プレビュー）・Vite（ポート5173）・Chrome拡張機能からのリクエストとCookie・セッション情報を許可
+// ==========================================================
+// CORS 設定
+// ==========================================================
 const ALLOWED_ORIGINS = new Set([
   'https://cross-border-ec-finder.vercel.app',
   'https://cross-border-ec-finder-6aemcolgg-fugaoyongren-1122s-projects.vercel.app',
@@ -36,7 +39,6 @@ function isAllowedOrigin(origin) {
   if (!origin) return true;
   if (ALLOWED_ORIGINS.has(origin)) return true;
   if (origin.startsWith('chrome-extension://')) return true;
-  // Vercel のプレビューデプロイ用URL（cross-border-ec-finder...vercel.app）
   if (/^https:\/\/cross-border-ec-finder(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
     return true;
   }
@@ -56,16 +58,32 @@ app.use(cors({
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+
 app.use(session({
-  secret: 'kari-no-himitsu-kagi', // ■要変更: 本番では推測されにくい文字列にする
+  store: new pgSession({
+    pool,
+    tableName: 'session',
+    createTableIfMissing: true
+  }),
+  secret: process.env.SESSION_SECRET || 'kari-no-himitsu-kagi',
   resave: false,
-  saveUninitialized: false
+  saveUninitialized: false,
+  proxy: true,
+  cookie: {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  }
 }));
+
 app.use(express.static('public'));
 
 // ---- ログイン試行回数制限（4回失敗で1時間ロック） ----
 const MAX_LOGIN_ATTEMPTS = 4;
-const LOGIN_LOCK_SEC = 60 * 60; // 1時間（3600秒）
+const LOGIN_LOCK_SEC = 60 * 60;
 const LOGIN_LOCK_MS = LOGIN_LOCK_SEC * 1000;
 const loginAttemptMap = new Map();
 
@@ -81,7 +99,7 @@ function normalizeScope(value) {
 }
 
 // ==========================================================
-// 結果のキャッシュ(同じ検索語の結果を一定時間使い回して、API利用料を抑える)
+// 結果のキャッシュ
 // ==========================================================
 const responseCache = new Map();
 const CACHE_LIMIT = 200;
@@ -110,7 +128,7 @@ function cacheSet(key, value) {
 }
 
 // ==========================================================
-// 開発用ダミーモード(DEV_MOCK=1 のとき、APIを呼ばずにダミーの結果を返す)
+// 開発用ダミーモード
 // ==========================================================
 function buildMockSmartSearch(text, scope) {
   const intent = /相場|いくら|落札|売れ|値段/.test(text) ? 'auction' : 'current';
@@ -217,7 +235,6 @@ function generateAuctionUrls(keyword, scope) {
     };
   }
 
-  // global(国内外)
   return {
     yahooAuction: `https://auctions.yahoo.co.jp/search/search?p=${encodedKeyword}`,
     ebaySold,
@@ -227,7 +244,6 @@ function generateAuctionUrls(keyword, scope) {
   };
 }
 
-// ---- FR-04: 検索API(URLを返すだけ) ----
 app.get('/api/search', (req, res) => {
   const keyword = req.query.keyword;
   const scope = normalizeScope(req.query.scope);
@@ -237,7 +253,6 @@ app.get('/api/search', (req, res) => {
   res.json(generateAuctionUrls(keyword, scope));
 });
 
-// ---- FR-06: 為替換算の目安表示 ----
 app.get('/api/exchange-rate', async (req, res) => {
   try {
     const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
@@ -249,7 +264,7 @@ app.get('/api/exchange-rate', async (req, res) => {
 });
 
 // ==========================================================
-// FR-08: 客観指標(ドメインの登録日など)による信頼性判定の補正
+// FR-08: 客観指標による信頼性判定の補正
 // ==========================================================
 const rdapCache = new Map();
 let rdapBootstrap = null;
@@ -293,7 +308,7 @@ async function loadRdapBootstrap() {
       }
     }
   } catch (err) {
-    // 取得失敗時は次回に再試行
+    // ignore
   }
 
   if (Object.keys(map).length > 0) rdapBootstrap = map;
@@ -554,7 +569,7 @@ app.post('/api/market-price', async (req, res) => {
   }
 });
 
-// ---- 認証・お気に入り等 ----
+// ---- 認証・お気に入り等（PostgreSQL） ----
 app.post('/api/signup', async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
@@ -563,11 +578,17 @@ app.post('/api/signup', async (req, res) => {
 
   try {
     const passwordHash = await bcrypt.hash(password, 10);
-    const stmt = db.prepare('INSERT INTO users (email, password_hash) VALUES (?, ?)');
-    stmt.run(email, passwordHash);
+    await query(
+      'INSERT INTO users (email, password_hash) VALUES ($1, $2)',
+      [email, passwordHash]
+    );
     res.json({ message: '登録に成功しました' });
   } catch (err) {
-    res.status(400).json({ error: 'すでに登録されているメールアドレスです' });
+    if (err.code === '23505') {
+      return res.status(400).json({ error: 'すでに登録されているメールアドレスです' });
+    }
+    console.error('[signup]', err);
+    res.status(500).json({ error: '登録に失敗しました' });
   }
 });
 
@@ -581,7 +602,6 @@ app.post('/api/login', async (req, res) => {
   const now = Date.now();
   const currentAttempt = loginAttemptMap.get(attemptKey);
 
-  // すでにロック中の場合
   if (currentAttempt?.blockedUntil && now < currentAttempt.blockedUntil) {
     const retryAfterSec = Math.ceil((currentAttempt.blockedUntil - now) / 1000);
     return res.status(429).json({
@@ -590,7 +610,6 @@ app.post('/api/login', async (req, res) => {
     });
   }
 
-  // ロック期限が切れていれば削除
   if (currentAttempt?.blockedUntil && now >= currentAttempt.blockedUntil) {
     loginAttemptMap.delete(attemptKey);
   }
@@ -626,29 +645,34 @@ app.post('/api/login', async (req, res) => {
     });
   };
 
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
-  if (!user) {
-    return recordFailure();
+  try {
+    const { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
+    const user = rows[0];
+    if (!user) {
+      return recordFailure();
+    }
+
+    const isValid = await bcrypt.compare(password, user.password_hash);
+    if (!isValid) {
+      return recordFailure();
+    }
+
+    loginAttemptMap.delete(attemptKey);
+    req.session.userId = user.id;
+    res.json({ message: 'ログインしました' });
+  } catch (err) {
+    console.error('[login]', err);
+    res.status(500).json({ error: 'ログイン処理中にエラーが発生しました' });
   }
-
-  const isValid = await bcrypt.compare(password, user.password_hash);
-  if (!isValid) {
-    return recordFailure();
-  }
-
-  // ログイン成功時は失敗カウントをリセット
-  loginAttemptMap.delete(attemptKey);
-
-  req.session.userId = user.id;
-  res.json({ message: 'ログインしました' });
 });
 
 app.post('/api/logout', (req, res) => {
-  req.session.destroy();
-  res.json({ message: 'ログアウトしました' });
+  req.session.destroy(() => {
+    res.json({ message: 'ログアウトしました' });
+  });
 });
 
-app.post('/api/favorites', (req, res) => {
+app.post('/api/favorites', async (req, res) => {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
@@ -656,51 +680,59 @@ app.post('/api/favorites', (req, res) => {
   const { keyword, url, siteName } = req.body;
 
   try {
-    const stmt = db.prepare('INSERT INTO favorites (user_id, keyword, url, site_name) VALUES (?, ?, ?, ?)');
-    stmt.run(req.session.userId, keyword, url, siteName);
+    await query(
+      'INSERT INTO favorites (user_id, keyword, url, site_name) VALUES ($1, $2, $3, $4)',
+      [req.session.userId, keyword, url, siteName]
+    );
     res.json({ message: 'お気に入りに追加しました' });
   } catch (err) {
-    if (err.message.includes('UNIQUE')) {
+    if (err.code === '23505') {
       return res.status(409).json({ error: 'すでにお気に入り登録済みです' });
     }
+    console.error('[favorites:post]', err);
     res.status(500).json({ error: '登録に失敗しました' });
   }
 });
 
-app.get('/api/favorites', (req, res) => {
+app.get('/api/favorites', async (req, res) => {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
 
-  const favorites = db.prepare('SELECT * FROM favorites WHERE user_id = ?').all(req.session.userId);
-  res.json(favorites);
+  try {
+    const { rows } = await query(
+      'SELECT * FROM favorites WHERE user_id = $1 ORDER BY id DESC',
+      [req.session.userId]
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error('[favorites:get]', err);
+    res.status(500).json({ error: 'お気に入りの取得に失敗しました' });
+  }
 });
 
-app.delete('/api/favorites/:id', (req, res) => {
+app.delete('/api/favorites/:id', async (req, res) => {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
 
-  const stmt = db.prepare('DELETE FROM favorites WHERE id = ? AND user_id = ?');
-  stmt.run(req.params.id, req.session.userId);
-  res.json({ message: '削除しました' });
+  try {
+    await query(
+      'DELETE FROM favorites WHERE id = $1 AND user_id = $2',
+      [req.params.id, req.session.userId]
+    );
+    res.json({ message: '削除しました' });
+  } catch (err) {
+    console.error('[favorites:delete]', err);
+    res.status(500).json({ error: '削除に失敗しました' });
+  }
 });
 
 // ==========================================================
-// ミニゲーム スコア保存 & 全ユーザーランキング
+// ミニゲーム スコア保存 & 全ユーザーランキング（PostgreSQL・難易度別対応）
 // ==========================================================
-db.exec(`
-  CREATE TABLE IF NOT EXISTS minigame_scores (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    game_id TEXT NOT NULL,
-    score INTEGER NOT NULL,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(user_id, game_id)
-  )
-`);
-
 const VALID_GAME_IDS = new Set(['battle', 'whack', 'just', 'sort', 'flash']);
+const VALID_DIFFICULTIES = new Set(['normal', 'hard', 'veryhard', 'ex']);
 const LOWER_IS_BETTER_GAMES = new Set(['just']);
 
 function isBetterScore(gameId, candidate, currentBest) {
@@ -711,48 +743,68 @@ function isBetterScore(gameId, candidate, currentBest) {
   return candidate > currentBest;
 }
 
-app.post('/api/minigame-scores', (req, res) => {
+app.post('/api/minigame-scores', async (req, res) => {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
 
-  const { gameId, score } = req.body;
+  const { gameId, difficulty = 'normal', score } = req.body;
   const numericScore = Number(score);
-  if (!VALID_GAME_IDS.has(gameId) || !Number.isFinite(numericScore) || numericScore < 0) {
+  if (
+    !VALID_GAME_IDS.has(gameId) ||
+    !VALID_DIFFICULTIES.has(difficulty) ||
+    !Number.isFinite(numericScore) ||
+    numericScore < 0
+  ) {
     return res.status(400).json({ error: '不正なスコアデータです' });
   }
 
   const cleanScore = Math.round(numericScore);
-  const existing = db
-    .prepare('SELECT score FROM minigame_scores WHERE user_id = ? AND game_id = ?')
-    .get(req.session.userId, gameId);
 
-  if (!existing) {
-    db.prepare(
-      'INSERT INTO minigame_scores (user_id, game_id, score, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)'
-    ).run(req.session.userId, gameId, cleanScore);
-    return res.json({ message: '初スコアを記録しました', bestScore: cleanScore, updated: true });
+  try {
+    const { rows } = await query(
+      'SELECT score FROM minigame_scores WHERE user_id = $1 AND game_id = $2 AND difficulty = $3',
+      [req.session.userId, gameId, difficulty]
+    );
+    const existing = rows[0];
+
+    if (!existing) {
+      await query(
+        `INSERT INTO minigame_scores (user_id, game_id, difficulty, score, updated_at)
+         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)`,
+        [req.session.userId, gameId, difficulty, cleanScore]
+      );
+      return res.json({ message: '初スコアを記録しました', bestScore: cleanScore, updated: true });
+    }
+
+    if (isBetterScore(gameId, cleanScore, existing.score)) {
+      await query(
+        `UPDATE minigame_scores
+         SET score = $1, updated_at = CURRENT_TIMESTAMP
+         WHERE user_id = $2 AND game_id = $3 AND difficulty = $4`,
+        [cleanScore, req.session.userId, gameId, difficulty]
+      );
+      return res.json({ message: '自己ベストを更新しました', bestScore: cleanScore, updated: true });
+    }
+
+    return res.json({ message: '自己ベスト維持', bestScore: existing.score, updated: false });
+  } catch (err) {
+    console.error('[minigame-scores]', err);
+    res.status(500).json({ error: 'スコア保存に失敗しました' });
   }
-
-  if (isBetterScore(gameId, cleanScore, existing.score)) {
-    db.prepare(
-      'UPDATE minigame_scores SET score = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND game_id = ?'
-    ).run(cleanScore, req.session.userId, gameId);
-    return res.json({ message: '自己ベストを更新しました', bestScore: cleanScore, updated: true });
-  }
-
-  return res.json({ message: '自己ベスト維持', bestScore: existing.score, updated: false });
 });
 
-app.get('/api/minigame-ranking', (req, res) => {
+app.get('/api/minigame-ranking', async (req, res) => {
   const gameId = req.query.gameId;
-  if (!VALID_GAME_IDS.has(gameId)) {
-    return res.status(400).json({ error: '不正なgameIdです' });
+  const difficulty = req.query.difficulty || 'normal';
+  if (!VALID_GAME_IDS.has(gameId) || !VALID_DIFFICULTIES.has(difficulty)) {
+    return res.status(400).json({ error: '不正なパラメータです' });
   }
 
   const orderDir = LOWER_IS_BETTER_GAMES.has(gameId) ? 'ASC' : 'DESC';
-  const rows = db
-    .prepare(
+
+  try {
+    const { rows } = await query(
       `
       SELECT
         m.user_id,
@@ -761,26 +813,30 @@ app.get('/api/minigame-ranking', (req, res) => {
         m.updated_at
       FROM minigame_scores m
       JOIN users u ON u.id = m.user_id
-      WHERE m.game_id = ?
+      WHERE m.game_id = $1 AND m.difficulty = $2
       ORDER BY m.score ${orderDir}, m.updated_at ASC
       LIMIT 5
-      `
-    )
-    .all(gameId);
+      `,
+      [gameId, difficulty]
+    );
 
-  const ranking = rows.map((row, idx) => {
-    const rawName = String(row.email || 'user').split('@')[0];
-    const displayName = rawName.length > 12 ? `${rawName.slice(0, 12)}…` : rawName;
-    return {
-      rank: idx + 1,
-      userId: row.user_id,
-      displayName,
-      score: row.score,
-      updatedAt: row.updated_at
-    };
-  });
+    const ranking = rows.map((row, idx) => {
+      const rawName = String(row.email || 'user').split('@')[0];
+      const displayName = rawName.length > 12 ? `${rawName.slice(0, 12)}…` : rawName;
+      return {
+        rank: idx + 1,
+        userId: row.user_id,
+        displayName,
+        score: row.score,
+        updatedAt: row.updated_at
+      };
+    });
 
-  res.json({ gameId, ranking });
+    res.json({ gameId, difficulty, ranking });
+  } catch (err) {
+    console.error('[minigame-ranking]', err);
+    res.status(500).json({ error: 'ランキング取得に失敗しました' });
+  }
 });
 
 app.get('/api/me', (req, res) => {
@@ -790,7 +846,14 @@ app.get('/api/me', (req, res) => {
   res.json({ userId: req.session.userId });
 });
 
-app.listen(PORT, () => {
-  console.log(`サーバー起動: http://localhost:${PORT}`);
-  console.log(`設定: モデル=${CLAUDE_MODEL} / ダミーモード=${DEV_MOCK ? 'ON(APIを呼びません)' : 'OFF'} / キャッシュ=${CACHE_MINUTES}分 / Web検索の上限=${WEB_SEARCH_MAX_USES}回`);
-});
+initDatabase()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`サーバー起動: http://localhost:${PORT}`);
+      console.log(`設定: モデル=${CLAUDE_MODEL} / ダミーモード=${DEV_MOCK ? 'ON(APIを呼びません)' : 'OFF'} / キャッシュ=${CACHE_MINUTES}分 / Web検索の上限=${WEB_SEARCH_MAX_USES}回`);
+    });
+  })
+  .catch((err) => {
+    console.error('[DB] 初期化に失敗したためサーバーを起動できません:', err);
+    process.exit(1);
+  });
