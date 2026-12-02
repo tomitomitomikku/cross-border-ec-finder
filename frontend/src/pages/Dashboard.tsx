@@ -33,11 +33,14 @@ interface NumberGate {
   isGood: boolean;
 }
 
-const GATE_POOL: NumberGate[] = [
+const GOOD_GATES: NumberGate[] = [
   { label: '×3', apply: (n) => n * 3, isGood: true },
   { label: '×2', apply: (n) => n * 2, isGood: true },
-  { label: '+30', apply: (n) => n + 30, isGood: true },
-  { label: '+15', apply: (n) => n + 15, isGood: true },
+  { label: '+35', apply: (n) => n + 35, isGood: true },
+  { label: '+20', apply: (n) => n + 20, isGood: true }
+];
+
+const TRAP_GATES: NumberGate[] = [
   { label: '-15', apply: (n) => Math.max(1, n - 15), isGood: false },
   { label: '-30', apply: (n) => Math.max(1, n - 30), isGood: false },
   { label: '÷2', apply: (n) => Math.max(1, Math.floor(n / 2)), isGood: false },
@@ -46,25 +49,20 @@ const GATE_POOL: NumberGate[] = [
 ];
 
 const ENEMIES = [
-  { name: '見習いスライム軍団', power: 40 },
-  { name: '転売ヤーロボ', power: 250 },
-  { name: '怪しい激安サイト魔王', power: 1500 },
-  { name: '巨大ドラゴン', power: 8000 },
-  { name: '伝説のオーバーロード', power: 50000 }
+  { name: '見習いスライム軍団', power: 35 },
+  { name: '転売ヤーロボ', power: 200 },
+  { name: '怪しい激安サイト魔王', power: 1200 },
+  { name: '巨大ドラゴン', power: 6500 },
+  { name: '伝説のオーバーロード', power: 35000 }
 ];
 
-const TURN_LIMIT_MS = 500; // 0.5秒
+const TURN_LIMIT_MS = 850; // 人間の限界 0.85秒
 
-function pickFourGates(): NumberGate[] {
-  const shuffled = [...GATE_POOL].sort(() => Math.random() - 0.5);
-  const picked = shuffled.slice(0, 4);
-  // 4つ全部ハズレだと理不尽なので最低1つは当たりを入れる
-  if (!picked.some((g) => g.isGood)) {
-    const goodGates = GATE_POOL.filter((g) => g.isGood);
-    picked[0] = goodGates[Math.floor(Math.random() * goodGates.length)];
-    picked.sort(() => Math.random() - 0.5);
-  }
-  return picked;
+function pickLimitGates(): NumberGate[] {
+  // 4択のうち正解（プラス）は1つだけ、残り3つはすべてトラップ
+  const oneGood = GOOD_GATES[Math.floor(Math.random() * GOOD_GATES.length)];
+  const threeTraps = [...TRAP_GATES].sort(() => Math.random() - 0.5).slice(0, 3);
+  return [oneGood, ...threeTraps].sort(() => Math.random() - 0.5);
 }
 
 function NumberGateWaitingGame() {
@@ -72,9 +70,9 @@ function NumberGateWaitingGame() {
   const [step, setStep] = useState<number>(0);
   const [stage, setStage] = useState<number>(0);
   const [best, setBest] = useState<number>(1);
-  const [gates, setGates] = useState<NumberGate[]>(() => pickFourGates());
+  const [gates, setGates] = useState<NumberGate[]>(() => pickLimitGates());
   const [timeLeftMs, setTimeLeftMs] = useState<number>(TURN_LIMIT_MS);
-  const [log, setLog] = useState<string>('0.5秒以内に4択ゲートを選べ！');
+  const [log, setLog] = useState<string>('0.85秒以内に唯一の正解ゲートを射抜け！');
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
 
   // 3手ごとに敵バトル発生
@@ -82,7 +80,7 @@ function NumberGateWaitingGame() {
   const currentEnemy = ENEMIES[stage % ENEMIES.length];
   const enemyPower = currentEnemy.power * (Math.floor(stage / ENEMIES.length) + 1);
 
-  // ゲート選択ターン中の 0.5秒カウントダウン
+  // ゲート選択ターン中の 0.85秒カウントダウン（時間切れ即死）
   useEffect(() => {
     if (isGameOver || isBattleTurn) return;
 
@@ -96,9 +94,9 @@ function NumberGateWaitingGame() {
       if (remain <= 0) {
         window.clearInterval(timer);
         setIsGameOver(true);
-        setLog('時間切れ！ 0.5秒以内に判断できなかった…');
+        setLog('時間切れ！ 0.85秒の壁を越えられなかった…');
       }
-    }, 20);
+    }, 16);
 
     return () => window.clearInterval(timer);
   }, [step, isGameOver, isBattleTurn]);
@@ -108,8 +106,12 @@ function NumberGateWaitingGame() {
     const nextValue = Math.max(1, gate.apply(value));
     setValue(nextValue);
     setStep((prev) => prev + 1);
-    setGates(pickFourGates());
-    setLog(`${gate.label} を選択！ 戦力が ${nextValue} になった`);
+    setGates(pickLimitGates());
+    setLog(
+      gate.isGood
+        ? `神反応！ ${gate.label} → 戦力 ${nextValue}`
+        : `トラップ被弾！ ${gate.label} → 戦力 ${nextValue}`
+    );
     if (nextValue > best) setBest(nextValue);
   };
 
@@ -119,8 +121,8 @@ function NumberGateWaitingGame() {
       setValue(remain);
       setStage((prev) => prev + 1);
       setStep((prev) => prev + 1);
-      setGates(pickFourGates());
-      setLog(`撃破！ ${currentEnemy.name}（${enemyPower}）を倒した！（残り戦力: ${remain}）`);
+      setGates(pickLimitGates());
+      setLog(`撃破！ ${currentEnemy.name}（${enemyPower}）を討伐！（残り戦力: ${remain}）`);
     } else {
       setIsGameOver(true);
       setLog(`敗北… ${currentEnemy.name}（${enemyPower}）に戦力が足りなかった！`);
@@ -131,10 +133,10 @@ function NumberGateWaitingGame() {
     setValue(1);
     setStep(0);
     setStage(0);
-    setGates(pickFourGates());
+    setGates(pickLimitGates());
     setTimeLeftMs(TURN_LIMIT_MS);
     setIsGameOver(false);
-    setLog('0.5秒以内に4択ゲートを選べ！');
+    setLog('0.85秒以内に唯一の正解ゲートを射抜け！');
   };
 
   const timeRatio = Math.max(0, Math.min(100, (timeLeftMs / TURN_LIMIT_MS) * 100));
@@ -152,16 +154,16 @@ function NumberGateWaitingGame() {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
         <strong style={{ color: '#1b2a4a', fontSize: '0.95em' }}>
-          検索待ちミニゲーム：鬼畜4択バトル（撃破数: {stage}）
+          検索待ちミニゲーム：限界0.85秒バトル（撃破数: {stage}）
         </strong>
         <span style={{ fontSize: '0.8em', color: '#706a5a' }}>最大戦力: {best}</span>
       </div>
 
-      {/* 0.5秒タイマーバー */}
+      {/* 0.85秒タイマーバー */}
       {!isGameOver && !isBattleTurn && (
         <div style={{ marginBottom: '8px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75em', color: '#b23a2e', fontWeight: 'bold' }}>
-            <span>残り時間</span>
+            <span>限界タイマー</span>
             <span>{(timeLeftMs / 1000).toFixed(2)} 秒</span>
           </div>
           <div style={{ width: '100%', height: '8px', background: '#eee', borderRadius: '4px', overflow: 'hidden', marginTop: '2px' }}>
