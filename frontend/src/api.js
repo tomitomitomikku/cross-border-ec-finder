@@ -1,4 +1,5 @@
-const BASE = 'http://localhost:3000/api';
+const API_ORIGIN = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+const BASE = `${API_ORIGIN}/api`;
 async function request(path, options = {}) {
   const res = await fetch(BASE + path, {
     headers: { 'Content-Type': 'application/json' },
