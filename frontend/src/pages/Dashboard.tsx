@@ -27,8 +27,106 @@ interface MarketPriceResult {
   note?: string;
 }
 
+type MiniGameId = 'battle' | 'whack' | 'just' | 'sort' | 'flash';
+type DifficultyId = 'normal' | 'hard' | 'veryhard' | 'ex';
+
+const DIFFICULTY_META: { id: DifficultyId; label: string; color: string }[] = [
+  { id: 'normal', label: 'NORMAL', color: '#2d6a2d' },
+  { id: 'hard', label: 'HARD', color: '#1b2a4a' },
+  { id: 'veryhard', label: 'VERYHARD', color: '#b23a2e' },
+  { id: 'ex', label: 'EX (限界)', color: '#7b1fa2' }
+];
+
+const DIFFICULTY_ORDER: DifficultyId[] = ['normal', 'hard', 'veryhard', 'ex'];
+
+const LOCAL_BEST_STORAGE_KEY = 'item_journal_minigame_best_v2';
+const LOCAL_UNLOCK_STORAGE_KEY = 'item_journal_minigame_unlocks_v1';
+
+type BestScoreMap = Partial<Record<MiniGameId, Partial<Record<DifficultyId, number>>>>;
+type UnlockMap = Partial<Record<MiniGameId, DifficultyId[]>>;
+
+function readLocalBestMap(): BestScoreMap {
+  try {
+    const raw = localStorage.getItem(LOCAL_BEST_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function getLocalBest(gameId: MiniGameId, difficulty: DifficultyId): number | undefined {
+  return readLocalBestMap()[gameId]?.[difficulty];
+}
+
+function readUnlockedDifficulties(gameId: MiniGameId): DifficultyId[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_UNLOCK_STORAGE_KEY);
+    const map: UnlockMap = raw ? JSON.parse(raw) : {};
+    const list = map[gameId] || ['normal'];
+    return list.includes('normal') ? list : ['normal', ...list];
+  } catch {
+    return ['normal'];
+  }
+}
+
+function unlockDifficulty(gameId: MiniGameId, targetDiff: DifficultyId): DifficultyId[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_UNLOCK_STORAGE_KEY);
+    const map: UnlockMap = raw ? JSON.parse(raw) : {};
+    const current = new Set<DifficultyId>(map[gameId] || ['normal']);
+    current.add('normal');
+    current.add(targetDiff);
+    const ordered = DIFFICULTY_ORDER.filter((d) => current.has(d));
+    map[gameId] = ordered;
+    localStorage.setItem(LOCAL_UNLOCK_STORAGE_KEY, JSON.stringify(map));
+    return ordered;
+  } catch {
+    return ['normal', targetDiff];
+  }
+}
+
+async function recordMiniGameScore(gameId: MiniGameId, difficulty: DifficultyId, score: number) {
+  if (!Number.isFinite(score) || score < 0) return;
+  const cleanScore = Math.round(score);
+
+  const currentMap = readLocalBestMap();
+  const prevBest = currentMap[gameId]?.[difficulty];
+  const isBetter =
+    prevBest === undefined
+      ? true
+      : gameId === 'just'
+      ? cleanScore < prevBest
+      : cleanScore > prevBest;
+
+  if (isBetter) {
+    if (!currentMap[gameId]) currentMap[gameId] = {};
+    currentMap[gameId]![difficulty] = cleanScore;
+    try {
+      localStorage.setItem(LOCAL_BEST_STORAGE_KEY, JSON.stringify(currentMap));
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    await fetch(`${API_BASE_URL}/api/minigame-scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ gameId, difficulty, score: cleanScore })
+    });
+  } catch {
+    // ignore offline/unauthenticated
+  }
+}
+
+interface GameProps {
+  difficulty: DifficultyId;
+  onUnlockNext: (nextDiff: DifficultyId) => void;
+}
+
 // ==========================================
-// 1. 限界0.85秒バトル（既存ゲーム）
+// 1. 数字ゲートバトル
 // ==========================================
 interface NumberGate {
   label: string;
@@ -39,8 +137,8 @@ interface NumberGate {
 const GOOD_GATES: NumberGate[] = [
   { label: '×3', apply: (n) => n * 3, isGood: true },
   { label: '×2', apply: (n) => n * 2, isGood: true },
-  { label: '+35', apply: (n) => n + 35, isGood: true },
-  { label: '+20', apply: (n) => n + 20, isGood: true }
+  { label: '+40', apply: (n) => n + 40, isGood: true },
+  { label: '+25', apply: (n) => n + 25, isGood: true }
 ];
 
 const TRAP_GATES: NumberGate[] = [
@@ -51,78 +149,164 @@ const TRAP_GATES: NumberGate[] = [
   { label: '= 1', apply: () => 1, isGood: false }
 ];
 
-const ENEMIES = [
-  { name: '見習いスライム軍団', power: 35 },
-  { name: '転売ヤーロボ', power: 200 },
-  { name: '怪しい激安サイト魔王', power: 1200 },
-  { name: '巨大ドラゴン', power: 6500 },
-  { name: '伝説のオーバーロード', power: 35000 }
-];
+const BATTLE_CONFIG: Record<
+  DifficultyId,
+  { timeLimitMs: number; goodCount: number; clearKills: number; enemies: { name: string; power: number }[] }
+> = {
+  normal: {
+    timeLimitMs: 1600,
+    goodCount: 3,
+    clearKills: 2,
+    enemies: [
+      { name: '見習いスライム', power: 25 },
+      { name: '転売ヤー見習い', power: 90 },
+      { name: '怪しいショップ長', power: 300 }
+    ]
+  },
+  hard: {
+    timeLimitMs: 1200,
+    goodCount: 2,
+    clearKills: 3,
+    enemies: [
+      { name: '見習いスライム軍団', power: 35 },
+      { name: '転売ヤーロボ', power: 160 },
+      { name: '怪しい激安サイト魔王', power: 700 },
+      { name: '巨大ドラゴン', power: 2500 }
+    ]
+  },
+  veryhard: {
+    timeLimitMs: 950,
+    goodCount: 2,
+    clearKills: 4,
+    enemies: [
+      { name: '見習いスライム軍団', power: 40 },
+      { name: '転売ヤーロボ改', power: 220 },
+      { name: '怪しい激安サイト魔王', power: 1200 },
+      { name: '巨大ドラゴン', power: 5500 },
+      { name: '伝説のオーバーロード', power: 20000 }
+    ]
+  },
+  ex: {
+    timeLimitMs: 750,
+    goodCount: 1,
+    clearKills: 5,
+    enemies: [
+      { name: '真・スライム帝王', power: 50 },
+      { name: '極限転売ヤーΩ', power: 300 },
+      { name: '深淵の詐欺サイト神', power: 1800 },
+      { name: '終焉の破壊竜', power: 10000 },
+      { name: '人類限界オーバーロード', power: 50000 }
+    ]
+  }
+};
 
-const TURN_LIMIT_MS = 850;
-
-function pickLimitGates(): NumberGate[] {
-  const oneGood = GOOD_GATES[Math.floor(Math.random() * GOOD_GATES.length)];
-  const threeTraps = [...TRAP_GATES].sort(() => Math.random() - 0.5).slice(0, 3);
-  return [oneGood, ...threeTraps].sort(() => Math.random() - 0.5);
+function pickBattleGates(goodCount: number): NumberGate[] {
+  const goods = [...GOOD_GATES].sort(() => Math.random() - 0.5).slice(0, goodCount);
+  const traps = [...TRAP_GATES].sort(() => Math.random() - 0.5).slice(0, 4 - goodCount);
+  return [...goods, ...traps].sort(() => Math.random() - 0.5);
 }
 
-function NumberGateBattleGame() {
+function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
+  const cfg = BATTLE_CONFIG[difficulty];
   const [value, setValue] = useState<number>(1);
   const [step, setStep] = useState<number>(0);
   const [stage, setStage] = useState<number>(0);
-  const [best, setBest] = useState<number>(1);
-  const [gates, setGates] = useState<NumberGate[]>(() => pickLimitGates());
-  const [timeLeftMs, setTimeLeftMs] = useState<number>(TURN_LIMIT_MS);
-  const [log, setLog] = useState<string>('0.85秒以内に唯一の正解ゲートを射抜け！');
+  const [best, setBest] = useState<number>(() => getLocalBest('battle', difficulty) ?? 1);
+  const [gates, setGates] = useState<NumberGate[]>(() => pickBattleGates(cfg.goodCount));
+  const [timeLeftMs, setTimeLeftMs] = useState<number>(cfg.timeLimitMs);
+  const [log, setLog] = useState<string>(
+    `${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に選択！（${cfg.clearKills}体撃破でクリア）`
+  );
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
 
+  useEffect(() => {
+    setValue(1);
+    setStep(0);
+    setStage(0);
+    setBest(getLocalBest('battle', difficulty) ?? 1);
+    setGates(pickBattleGates(cfg.goodCount));
+    setTimeLeftMs(cfg.timeLimitMs);
+    setIsGameOver(false);
+    setLog(`${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に選択！（${cfg.clearKills}体撃破でクリア）`);
+  }, [difficulty, cfg.timeLimitMs, cfg.goodCount, cfg.clearKills]);
+
   const isBattleTurn = step > 0 && step % 3 === 0;
-  const currentEnemy = ENEMIES[stage % ENEMIES.length];
-  const enemyPower = currentEnemy.power * (Math.floor(stage / ENEMIES.length) + 1);
+  const currentEnemy = cfg.enemies[stage % cfg.enemies.length];
+  const enemyPower = currentEnemy.power * (Math.floor(stage / cfg.enemies.length) + 1);
 
   useEffect(() => {
     if (isGameOver || isBattleTurn) return;
 
-    setTimeLeftMs(TURN_LIMIT_MS);
+    setTimeLeftMs(cfg.timeLimitMs);
     const start = Date.now();
     const timer = window.setInterval(() => {
       const elapsed = Date.now() - start;
-      const remain = Math.max(0, TURN_LIMIT_MS - elapsed);
+      const remain = Math.max(0, cfg.timeLimitMs - elapsed);
       setTimeLeftMs(remain);
 
       if (remain <= 0) {
         window.clearInterval(timer);
-        setIsGameOver(true);
-        setLog('時間切れ！ 0.85秒の壁を越えられなかった…');
+        if (difficulty === 'normal') {
+          // NORMALは時間切れでも一番右のゲートに自動突入
+          const autoGate = gates[0];
+          const nextVal = Math.max(1, autoGate.apply(value));
+          setValue(nextVal);
+          setStep((prev) => prev + 1);
+          setGates(pickBattleGates(cfg.goodCount));
+          setLog(`時間切れ自動突入！ ${autoGate.label} → 戦力 ${nextVal}`);
+          if (nextVal > best) {
+            setBest(nextVal);
+            void recordMiniGameScore('battle', difficulty, nextVal);
+          }
+        } else {
+          setIsGameOver(true);
+          setLog(`時間切れ！ ${(cfg.timeLimitMs / 1000).toFixed(2)}秒の壁を越えられなかった…`);
+        }
       }
     }, 16);
 
     return () => window.clearInterval(timer);
-  }, [step, isGameOver, isBattleTurn]);
+  }, [step, isGameOver, isBattleTurn, difficulty, cfg.timeLimitMs, cfg.goodCount, gates, value, best]);
 
   const chooseGate = (gate: NumberGate) => {
     if (isGameOver || isBattleTurn) return;
     const nextValue = Math.max(1, gate.apply(value));
     setValue(nextValue);
     setStep((prev) => prev + 1);
-    setGates(pickLimitGates());
+    setGates(pickBattleGates(cfg.goodCount));
     setLog(
       gate.isGood
-        ? `神反応！ ${gate.label} → 戦力 ${nextValue}`
+        ? `ナイス！ ${gate.label} → 戦力 ${nextValue}`
         : `トラップ被弾！ ${gate.label} → 戦力 ${nextValue}`
     );
-    if (nextValue > best) setBest(nextValue);
+    if (nextValue > best) {
+      setBest(nextValue);
+      void recordMiniGameScore('battle', difficulty, nextValue);
+    }
   };
 
   const fightEnemy = () => {
     if (value >= enemyPower) {
-      const remain = Math.max(1, value - Math.floor(enemyPower * 0.4));
+      const costRate = difficulty === 'normal' ? 0.15 : difficulty === 'hard' ? 0.25 : 0.35;
+      const remain = Math.max(1, value - Math.floor(enemyPower * costRate));
+      const nextStage = stage + 1;
       setValue(remain);
-      setStage((prev) => prev + 1);
+      setStage(nextStage);
       setStep((prev) => prev + 1);
-      setGates(pickLimitGates());
-      setLog(`撃破！ ${currentEnemy.name}（${enemyPower}）を討伐！（残り戦力: ${remain}）`);
+      setGates(pickBattleGates(cfg.goodCount));
+
+      if (nextStage === cfg.clearKills) {
+        const idx = DIFFICULTY_ORDER.indexOf(difficulty);
+        if (idx >= 0 && idx < DIFFICULTY_ORDER.length - 1) {
+          const nextDiff = DIFFICULTY_ORDER[idx + 1];
+          onUnlockNext(nextDiff);
+          setLog(`🎉 ${difficulty.toUpperCase()} クリア！ ${nextDiff.toUpperCase()} 解放！（残り戦力: ${remain}）`);
+        } else {
+          setLog(`👑 EX完全制覇達成！！ 伝説のプレイヤー誕生！（残り戦力: ${remain}）`);
+        }
+      } else {
+        setLog(`撃破！ ${currentEnemy.name}（${enemyPower}）を討伐！（残り戦力: ${remain}）`);
+      }
     } else {
       setIsGameOver(true);
       setLog(`敗北… ${currentEnemy.name}（${enemyPower}）に戦力が足りなかった！`);
@@ -133,25 +317,27 @@ function NumberGateBattleGame() {
     setValue(1);
     setStep(0);
     setStage(0);
-    setGates(pickLimitGates());
-    setTimeLeftMs(TURN_LIMIT_MS);
+    setGates(pickBattleGates(cfg.goodCount));
+    setTimeLeftMs(cfg.timeLimitMs);
     setIsGameOver(false);
-    setLog('0.85秒以内に唯一の正解ゲートを射抜け！');
+    setLog(`${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に選択！（${cfg.clearKills}体撃破でクリア）`);
   };
 
-  const timeRatio = Math.max(0, Math.min(100, (timeLeftMs / TURN_LIMIT_MS) * 100));
+  const timeRatio = Math.max(0, Math.min(100, (timeLeftMs / cfg.timeLimitMs) * 100));
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>限界0.85秒バトル（撃破数: {stage}）</strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>最大戦力: {best}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>
+          数字ゲートバトル（撃破: {stage}/{cfg.clearKills}）
+        </strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>自己ベスト: {best.toLocaleString()}</span>
       </div>
 
       {!isGameOver && !isBattleTurn && (
         <div style={{ marginBottom: '8px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75em', color: '#b23a2e', fontWeight: 'bold' }}>
-            <span>限界タイマー</span>
+            <span>タイマー</span>
             <span>{(timeLeftMs / 1000).toFixed(2)} 秒</span>
           </div>
           <div style={{ width: '100%', height: '8px', background: '#eee', borderRadius: '4px', overflow: 'hidden', marginTop: '2px' }}>
@@ -162,12 +348,12 @@ function NumberGateBattleGame() {
 
       <div style={{ textAlign: 'center', margin: '8px 0' }}>
         <div style={{ fontSize: '0.8em', color: '#706a5a' }}>
-          次の敵: {currentEnemy.name}（必要戦力: {enemyPower}）
+          次の敵: {currentEnemy.name}（必要戦力: {enemyPower.toLocaleString()}）
         </div>
         <div style={{ fontSize: '1.8em', fontWeight: 'bold', color: '#1b2a4a', margin: '4px 0' }}>
-          自分の戦力: {value}
+          自分の戦力: {value.toLocaleString()}
         </div>
-        <div style={{ fontSize: '0.85em', color: isGameOver ? '#b23a2e' : '#2d6a2d', fontWeight: 'bold' }}>
+        <div style={{ fontSize: '0.83em', color: isGameOver ? '#b23a2e' : '#2d6a2d', fontWeight: 'bold' }}>
           {log}
         </div>
       </div>
@@ -179,7 +365,7 @@ function NumberGateBattleGame() {
             onClick={resetGame}
             style={{ padding: '10px 24px', fontSize: '0.95em', fontWeight: 'bold', background: '#b23a2e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
           >
-            即リトライ
+            リトライ
           </button>
         </div>
       ) : isBattleTurn ? (
@@ -189,7 +375,7 @@ function NumberGateBattleGame() {
             onClick={fightEnemy}
             style={{ width: '100%', padding: '12px', fontSize: '1.05em', fontWeight: 'bold', background: value >= enemyPower ? '#b23a2e' : '#555', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
           >
-            ⚔️ {currentEnemy.name}（{enemyPower}）と戦う！
+            ⚔️ {currentEnemy.name}（{enemyPower.toLocaleString()}）と戦う！
           </button>
         </div>
       ) : (
@@ -211,16 +397,43 @@ function NumberGateBattleGame() {
 }
 
 // ==========================================
-// 2. 偽サイト・転売ヤー叩き（もぐら叩き風）
+// 2. 偽サイト・転売ヤー叩き
 // ==========================================
 type MoleTarget = 'reseller' | 'fake' | 'trusted' | null;
 
-function ResellerWhackGame() {
+const WHACK_CONFIG: Record<
+  DifficultyId,
+  { spawnIntervalMs: number; clearScore: number; trapRate: number; penalty: number }
+> = {
+  normal: { spawnIntervalMs: 850, clearScore: 70, trapRate: 0.12, penalty: 10 },
+  hard: { spawnIntervalMs: 650, clearScore: 120, trapRate: 0.22, penalty: 15 },
+  veryhard: { spawnIntervalMs: 500, clearScore: 170, trapRate: 0.3, penalty: 25 },
+  ex: { spawnIntervalMs: 360, clearScore: 230, trapRate: 0.42, penalty: 40 }
+};
+
+function ResellerWhackGame({ difficulty, onUnlockNext }: GameProps) {
+  const cfg = WHACK_CONFIG[difficulty];
   const [cells, setCells] = useState<MoleTarget[]>(Array(9).fill(null));
   const [score, setScore] = useState<number>(0);
+  const [bestScore, setBestScore] = useState<number>(() => getLocalBest('whack', difficulty) ?? 0);
   const [timeLeft, setTimeLeft] = useState<number>(10);
   const [isFinished, setIsFinished] = useState<boolean>(false);
-  const [statusMsg, setStatusMsg] = useState<string>('「転売ヤー」「偽サイト」を叩け！（優良店は叩くな！）');
+  const [statusMsg, setStatusMsg] = useState<string>(`10秒で${cfg.clearScore}点以上でクリア！`);
+  const scoreRef = useRef<number>(0);
+
+  useEffect(() => {
+    setScore(0);
+    scoreRef.current = 0;
+    setBestScore(getLocalBest('whack', difficulty) ?? 0);
+    setTimeLeft(10);
+    setIsFinished(false);
+    setCells(Array(9).fill(null));
+    setStatusMsg(`10秒で${cfg.clearScore}点以上でクリア！`);
+  }, [difficulty, cfg.clearScore]);
+
+  useEffect(() => {
+    scoreRef.current = score;
+  }, [score]);
 
   useEffect(() => {
     if (isFinished) return;
@@ -231,6 +444,22 @@ function ResellerWhackGame() {
           window.clearInterval(countdown);
           setIsFinished(true);
           setCells(Array(9).fill(null));
+          const finalScore = scoreRef.current;
+          setBestScore((b) => Math.max(b, finalScore));
+          void recordMiniGameScore('whack', difficulty, finalScore);
+
+          if (finalScore >= cfg.clearScore) {
+            const idx = DIFFICULTY_ORDER.indexOf(difficulty);
+            if (idx >= 0 && idx < DIFFICULTY_ORDER.length - 1) {
+              const nextDiff = DIFFICULTY_ORDER[idx + 1];
+              onUnlockNext(nextDiff);
+              setStatusMsg(`🎉 クリア達成！ ${nextDiff.toUpperCase()} 解放！`);
+            } else {
+              setStatusMsg('👑 EX完全制覇！！人間を超えた反射神経！');
+            }
+          } else {
+            setStatusMsg(`クリアまであと ${cfg.clearScore - finalScore} 点！`);
+          }
           return 0;
         }
         return prev - 1;
@@ -239,20 +468,26 @@ function ResellerWhackGame() {
 
     const spawner = window.setInterval(() => {
       const nextCells: MoleTarget[] = Array(9).fill(null);
-      const count = Math.random() < 0.5 ? 2 : 3;
+      const count = difficulty === 'ex' ? 3 : Math.random() < 0.5 ? 2 : 3;
       const indices = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, count);
       indices.forEach((idx) => {
         const r = Math.random();
-        nextCells[idx] = r < 0.45 ? 'reseller' : r < 0.8 ? 'fake' : 'trusted';
+        if (r < cfg.trapRate) {
+          nextCells[idx] = 'trusted';
+        } else if (r < cfg.trapRate + (1 - cfg.trapRate) * 0.55) {
+          nextCells[idx] = 'reseller';
+        } else {
+          nextCells[idx] = 'fake';
+        }
       });
       setCells(nextCells);
-    }, 550);
+    }, cfg.spawnIntervalMs);
 
     return () => {
       window.clearInterval(countdown);
       window.clearInterval(spawner);
     };
-  }, [isFinished]);
+  }, [isFinished, difficulty, cfg.spawnIntervalMs, cfg.trapRate, cfg.clearScore, onUnlockNext]);
 
   const hitCell = (idx: number) => {
     if (isFinished) return;
@@ -270,33 +505,34 @@ function ResellerWhackGame() {
       setScore((s) => s + 15);
       setStatusMsg('偽サイト通報成功！ +15点');
     } else {
-      setScore((s) => Math.max(0, s - 20));
-      setStatusMsg('誤爆！優良ショップを叩いてしまった… -20点');
+      setScore((s) => Math.max(0, s - cfg.penalty));
+      setStatusMsg(`誤爆！優良店を叩いてしまった… -${cfg.penalty}点`);
     }
   };
 
   const restart = () => {
     setScore(0);
+    scoreRef.current = 0;
     setTimeLeft(10);
     setIsFinished(false);
     setCells(Array(9).fill(null));
-    setStatusMsg('「転売ヤー」「偽サイト」を叩け！（優良店は叩くな！）');
+    setStatusMsg(`10秒で${cfg.clearScore}点以上でクリア！`);
   };
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
         <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>偽サイト・転売ヤー叩き</strong>
-        <span style={{ fontSize: '0.85em', fontWeight: 'bold', color: '#b23a2e' }}>
-          残り {timeLeft}秒 / スコア: {score}点
+        <span style={{ fontSize: '0.8em', fontWeight: 'bold', color: '#b23a2e' }}>
+          残り {timeLeft}秒 / {score}点（自己ベスト: {bestScore}点）
         </span>
       </div>
       <div style={{ textAlign: 'center', fontSize: '0.8em', color: '#706a5a', marginBottom: '8px' }}>{statusMsg}</div>
 
       {isFinished ? (
-        <div style={{ textAlign: 'center', padding: '16px 0' }}>
-          <div style={{ fontSize: '1.3em', fontWeight: 'bold', color: '#1b2a4a', marginBottom: '10px' }}>
-            最終スコア: {score} 点！
+        <div style={{ textAlign: 'center', padding: '14px 0' }}>
+          <div style={{ fontSize: '1.25em', fontWeight: 'bold', color: '#1b2a4a', marginBottom: '10px' }}>
+            最終スコア: {score} 点（目標: {cfg.clearScore}点）
           </div>
           <button
             type="button"
@@ -344,11 +580,28 @@ function ResellerWhackGame() {
 // ==========================================
 // 3. 限界タイミング目押し（ジャスト 1.00 秒）
 // ==========================================
-function JustStopGame() {
+const JUST_CONFIG: Record<DifficultyId, { hideAfterMs: number; clearToleranceMs: number }> = {
+  normal: { hideAfterMs: 750, clearToleranceMs: 90 },
+  hard: { hideAfterMs: 600, clearToleranceMs: 50 },
+  veryhard: { hideAfterMs: 450, clearToleranceMs: 25 },
+  ex: { hideAfterMs: 280, clearToleranceMs: 8 }
+};
+
+function JustStopGame({ difficulty, onUnlockNext }: GameProps) {
+  const cfg = JUST_CONFIG[difficulty];
   const [running, setRunning] = useState<boolean>(true);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
-  const [bestDiff, setBestDiff] = useState<number | null>(null);
+  const [bestDiff, setBestDiff] = useState<number | null>(() => getLocalBest('just', difficulty) ?? null);
+  const [clearNotice, setClearNotice] = useState<string>('');
   const startRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    setElapsedMs(0);
+    setBestDiff(getLocalBest('just', difficulty) ?? null);
+    setClearNotice('');
+    setRunning(true);
+    startRef.current = Date.now();
+  }, [difficulty]);
 
   useEffect(() => {
     if (!running) return;
@@ -368,37 +621,46 @@ function JustStopGame() {
       if (bestDiff === null || diff < bestDiff) {
         setBestDiff(diff);
       }
+      void recordMiniGameScore('just', difficulty, diff);
+
+      if (diff <= cfg.clearToleranceMs) {
+        const idx = DIFFICULTY_ORDER.indexOf(difficulty);
+        if (idx >= 0 && idx < DIFFICULTY_ORDER.length - 1) {
+          const nextDiff = DIFFICULTY_ORDER[idx + 1];
+          onUnlockNext(nextDiff);
+          setClearNotice(`🎉 クリア達成！ ${nextDiff.toUpperCase()} 解放！`);
+        } else {
+          setClearNotice('👑 EX完全制覇！！人間原子時計の称号を獲得！');
+        }
+      } else {
+        setClearNotice(`クリア条件: 誤差 ±${(cfg.clearToleranceMs / 1000).toFixed(3)}秒以内`);
+      }
     } else {
       setElapsedMs(0);
+      setClearNotice('');
       setRunning(true);
     }
   };
 
-  const currentSec = (elapsedMs / 1000).toFixed(2);
+  const currentSec = (elapsedMs / 1000).toFixed(3);
   const diffMs = Math.abs(elapsedMs - 1000);
-  const rank =
-    diffMs <= 10
-      ? '神業！誤差 ±0.01秒以内！'
-      : diffMs <= 30
-      ? '超人レベル！ほぼジャスト！'
-      : diffMs <= 80
-      ? '惜しい！あと少し！'
-      : 'ズレすぎ！もう一度挑戦しよう';
 
   return (
     <div style={{ textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>限界ジャスト目押し（目標: 1.00 秒）</strong>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>ジャスト目押し（目標: 1.000 秒）</strong>
         <span style={{ fontSize: '0.8em', color: '#706a5a' }}>
-          自己ベスト誤差: {bestDiff !== null ? `±${(bestDiff / 1000).toFixed(2)}秒` : '-'}
+          自己ベスト: {bestDiff !== null ? `±${(bestDiff / 1000).toFixed(3)}秒` : '-'}
         </span>
       </div>
 
-      <div style={{ fontSize: '2.4em', fontWeight: 'bold', color: running ? '#1b2a4a' : diffMs <= 30 ? '#b23a2e' : '#333', margin: '10px 0' }}>
-        {running && elapsedMs > 550 ? '?.?? 秒' : `${currentSec} 秒`}
+      <div style={{ fontSize: '2.3em', fontWeight: 'bold', color: running ? '#1b2a4a' : diffMs <= cfg.clearToleranceMs ? '#2d6a2d' : '#b23a2e', margin: '8px 0' }}>
+        {running && elapsedMs > cfg.hideAfterMs ? '?.??? 秒' : `${currentSec} 秒`}
       </div>
-      <div style={{ fontSize: '0.8em', color: '#706a5a', marginBottom: '12px' }}>
-        {running ? '0.55秒を過ぎると表示が隠れる！体内時計で 1.00秒 を狙え！' : `${rank}（誤差 ${(diffMs / 1000).toFixed(2)}秒）`}
+      <div style={{ fontSize: '0.8em', color: '#706a5a', marginBottom: '10px' }}>
+        {running
+          ? `${(cfg.hideAfterMs / 1000).toFixed(2)}秒後に表示消失！誤差 ±${(cfg.clearToleranceMs / 1000).toFixed(3)}秒以内でクリア`
+          : `結果誤差: ±${(diffMs / 1000).toFixed(3)}秒 / ${clearNotice}`}
       </div>
 
       <button
@@ -434,20 +696,37 @@ const SORT_ITEMS = [
   { name: 'AliExpress', type: 'overseas' as const }
 ];
 
-function FastSortingGame() {
+const SORT_CONFIG: Record<DifficultyId, { timeLimitMs: number; clearCombo: number }> = {
+  normal: { timeLimitMs: 1600, clearCombo: 6 },
+  hard: { timeLimitMs: 1150, clearCombo: 10 },
+  veryhard: { timeLimitMs: 850, clearCombo: 15 },
+  ex: { timeLimitMs: 620, clearCombo: 22 }
+};
+
+function FastSortingGame({ difficulty, onUnlockNext }: GameProps) {
+  const cfg = SORT_CONFIG[difficulty];
   const [current, setCurrent] = useState(() => SORT_ITEMS[Math.floor(Math.random() * SORT_ITEMS.length)]);
   const [combo, setCombo] = useState<number>(0);
-  const [maxCombo, setMaxCombo] = useState<number>(0);
-  const [timeLeftMs, setTimeLeftMs] = useState<number>(900);
+  const [maxCombo, setMaxCombo] = useState<number>(() => getLocalBest('sort', difficulty) ?? 0);
+  const [timeLeftMs, setTimeLeftMs] = useState<number>(cfg.timeLimitMs);
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
-  const [msg, setMsg] = useState<string>('0.9秒以内に「国内」か「海外」へ仕分けろ！');
+  const [msg, setMsg] = useState<string>(`${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に仕分け！（${cfg.clearCombo}コンボでクリア）`);
+
+  useEffect(() => {
+    setCombo(0);
+    setMaxCombo(getLocalBest('sort', difficulty) ?? 0);
+    setTimeLeftMs(cfg.timeLimitMs);
+    setIsGameOver(false);
+    setCurrent(SORT_ITEMS[Math.floor(Math.random() * SORT_ITEMS.length)]);
+    setMsg(`${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に仕分け！（${cfg.clearCombo}コンボでクリア）`);
+  }, [difficulty, cfg.timeLimitMs, cfg.clearCombo]);
 
   useEffect(() => {
     if (isGameOver) return;
-    setTimeLeftMs(900);
+    setTimeLeftMs(cfg.timeLimitMs);
     const start = Date.now();
     const timer = window.setInterval(() => {
-      const remain = Math.max(0, 900 - (Date.now() - start));
+      const remain = Math.max(0, cfg.timeLimitMs - (Date.now() - start));
       setTimeLeftMs(remain);
       if (remain <= 0) {
         window.clearInterval(timer);
@@ -456,16 +735,31 @@ function FastSortingGame() {
       }
     }, 16);
     return () => window.clearInterval(timer);
-  }, [combo, isGameOver]);
+  }, [combo, isGameOver, cfg.timeLimitMs]);
 
   const answer = (choice: 'domestic' | 'overseas') => {
     if (isGameOver) return;
     if (choice === current.type) {
       const nextCombo = combo + 1;
       setCombo(nextCombo);
-      if (nextCombo > maxCombo) setMaxCombo(nextCombo);
+      if (nextCombo > maxCombo) {
+        setMaxCombo(nextCombo);
+        void recordMiniGameScore('sort', difficulty, nextCombo);
+      }
       setCurrent(SORT_ITEMS[Math.floor(Math.random() * SORT_ITEMS.length)]);
-      setMsg(`正解！ ${nextCombo} 連続コンボ！`);
+
+      if (nextCombo === cfg.clearCombo) {
+        const idx = DIFFICULTY_ORDER.indexOf(difficulty);
+        if (idx >= 0 && idx < DIFFICULTY_ORDER.length - 1) {
+          const nextDiff = DIFFICULTY_ORDER[idx + 1];
+          onUnlockNext(nextDiff);
+          setMsg(`🎉 クリア達成！ ${nextDiff.toUpperCase()} 解放！（${nextCombo}コンボ継続中）`);
+        } else {
+          setMsg(`👑 EX完全制覇！！神速ソーター！（${nextCombo}コンボ継続中）`);
+        }
+      } else {
+        setMsg(`正解！ ${nextCombo} / ${cfg.clearCombo} コンボ！`);
+      }
     } else {
       setIsGameOver(true);
       setMsg(`ミス！ ${current.name} は「${current.type === 'domestic' ? '国内' : '海外'}」サイトです`);
@@ -476,19 +770,21 @@ function FastSortingGame() {
     setCombo(0);
     setIsGameOver(false);
     setCurrent(SORT_ITEMS[Math.floor(Math.random() * SORT_ITEMS.length)]);
-    setMsg('0.9秒以内に「国内」か「海外」へ仕分けろ！');
+    setMsg(`${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に仕分け！（${cfg.clearCombo}コンボでクリア）`);
   };
 
   return (
     <div style={{ textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>高速サイト仕分け（{combo} コンボ）</strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>最大コンボ: {maxCombo}</span>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>
+          高速サイト仕分け（{combo}/{cfg.clearCombo}コンボ）
+        </strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>自己ベスト: {maxCombo}</span>
       </div>
 
       {!isGameOver && (
         <div style={{ width: '100%', height: '6px', background: '#eee', borderRadius: '4px', overflow: 'hidden', marginBottom: '8px' }}>
-          <div style={{ width: `${(timeLeftMs / 900) * 100}%`, height: '100%', background: '#b23a2e' }} />
+          <div style={{ width: `${(timeLeftMs / cfg.timeLimitMs) * 100}%`, height: '100%', background: '#b23a2e' }} />
         </div>
       )}
 
@@ -505,7 +801,7 @@ function FastSortingGame() {
           onClick={reset}
           style={{ padding: '10px 24px', background: '#b23a2e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
         >
-          即リトライ
+          リトライ
         </button>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
@@ -530,20 +826,27 @@ function FastSortingGame() {
 }
 
 // ==========================================
-// 5. 瞬間暗算フラッシュ（0.6秒記憶＆4択）
+// 5. 瞬間暗算フラッシュ
 // ==========================================
-function FlashMentalMathGame() {
+const FLASH_CONFIG: Record<DifficultyId, { flashMs: number; count: number; clearStreak: number }> = {
+  normal: { flashMs: 1200, count: 3, clearStreak: 3 },
+  hard: { flashMs: 850, count: 3, clearStreak: 4 },
+  veryhard: { flashMs: 550, count: 3, clearStreak: 5 },
+  ex: { flashMs: 350, count: 4, clearStreak: 5 }
+};
+
+function FlashMentalMathGame({ difficulty, onUnlockNext }: GameProps) {
+  const cfg = FLASH_CONFIG[difficulty];
   const [nums, setNums] = useState<number[]>([]);
   const [options, setOptions] = useState<number[]>([]);
   const [phase, setPhase] = useState<'flash' | 'answer' | 'result'>('flash');
   const [streak, setStreak] = useState<number>(0);
+  const [bestStreak, setBestStreak] = useState<number>(() => getLocalBest('flash', difficulty) ?? 0);
   const [feedback, setFeedback] = useState<string>('');
 
-  const startRound = () => {
-    const a = Math.floor(Math.random() * 25) + 5;
-    const b = Math.floor(Math.random() * 25) + 5;
-    const c = Math.floor(Math.random() * 25) + 5;
-    const sum = a + b + c;
+  const startRound = (targetCfg = cfg) => {
+    const generated = Array.from({ length: targetCfg.count }, () => Math.floor(Math.random() * 25) + 5);
+    const sum = generated.reduce((a, b) => a + b, 0);
     const wrongSet = new Set<number>();
     while (wrongSet.size < 3) {
       const offset = (Math.floor(Math.random() * 7) - 3) * (Math.random() < 0.5 ? 1 : 2);
@@ -551,23 +854,25 @@ function FlashMentalMathGame() {
         wrongSet.add(sum + offset);
       }
     }
-    setNums([a, b, c]);
+    setNums(generated);
     setOptions([sum, ...Array.from(wrongSet)].sort(() => Math.random() - 0.5));
     setPhase('flash');
     setFeedback('');
   };
 
   useEffect(() => {
-    startRound();
-  }, []);
+    setStreak(0);
+    setBestStreak(getLocalBest('flash', difficulty) ?? 0);
+    startRound(cfg);
+  }, [difficulty]);
 
   useEffect(() => {
     if (phase !== 'flash') return;
     const timer = window.setTimeout(() => {
       setPhase('answer');
-    }, 600);
+    }, cfg.flashMs);
     return () => window.clearTimeout(timer);
-  }, [phase, nums]);
+  }, [phase, nums, cfg.flashMs]);
 
   const correctSum = nums.reduce((acc, v) => acc + v, 0);
 
@@ -575,8 +880,25 @@ function FlashMentalMathGame() {
     if (phase !== 'answer') return;
     setPhase('result');
     if (val === correctSum) {
-      setStreak((s) => s + 1);
-      setFeedback(`正解！ ${nums.join(' + ')} = ${correctSum}`);
+      const nextStreak = streak + 1;
+      setStreak(nextStreak);
+      if (nextStreak > bestStreak) {
+        setBestStreak(nextStreak);
+        void recordMiniGameScore('flash', difficulty, nextStreak);
+      }
+
+      if (nextStreak === cfg.clearStreak) {
+        const idx = DIFFICULTY_ORDER.indexOf(difficulty);
+        if (idx >= 0 && idx < DIFFICULTY_ORDER.length - 1) {
+          const nextDiff = DIFFICULTY_ORDER[idx + 1];
+          onUnlockNext(nextDiff);
+          setFeedback(`🎉 クリア達成！ ${nextDiff.toUpperCase()} 解放！（${nums.join(' + ')} = ${correctSum}）`);
+        } else {
+          setFeedback(`👑 EX完全制覇！！瞬間記憶の天才！（${nums.join(' + ')} = ${correctSum}）`);
+        }
+      } else {
+        setFeedback(`正解！ ${nums.join(' + ')} = ${correctSum}（${nextStreak}/${cfg.clearStreak}連続）`);
+      }
     } else {
       setStreak(0);
       setFeedback(`不正解… 正解は ${nums.join(' + ')} = ${correctSum} でした`);
@@ -586,17 +908,23 @@ function FlashMentalMathGame() {
   return (
     <div style={{ textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>瞬間暗算フラッシュ（0.6秒記憶）</strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>連続正解: {streak}</span>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>
+          瞬間暗算フラッシュ（{(cfg.flashMs / 1000).toFixed(2)}秒記憶 / {cfg.clearStreak}連続でクリア）
+        </strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>
+          連続: {streak}（自己ベスト: {bestStreak}）
+        </span>
       </div>
 
       {phase === 'flash' ? (
-        <div style={{ fontSize: '1.8em', fontWeight: 'bold', color: '#b23a2e', padding: '16px 0' }}>
-          {nums.join('   +   ')}
+        <div style={{ fontSize: '1.75em', fontWeight: 'bold', color: '#b23a2e', padding: '16px 0' }}>
+          {nums.join('  +  ')}
         </div>
       ) : phase === 'answer' ? (
         <div>
-          <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '10px' }}>さっきの3つの数字の合計は？</div>
+          <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '10px' }}>
+            さっきの{cfg.count}つの数字の合計は？
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
             {options.map((opt, idx) => (
               <button
@@ -612,12 +940,12 @@ function FlashMentalMathGame() {
         </div>
       ) : (
         <div>
-          <div style={{ fontSize: '0.95em', fontWeight: 'bold', color: feedback.startsWith('正解') ? '#2d6a2d' : '#b23a2e', margin: '10px 0' }}>
+          <div style={{ fontSize: '0.9em', fontWeight: 'bold', color: feedback.includes('正解！') || feedback.includes('クリア') || feedback.includes('制覇') ? '#2d6a2d' : '#b23a2e', margin: '10px 0' }}>
             {feedback}
           </div>
           <button
             type="button"
-            onClick={startRound}
+            onClick={() => startRound(cfg)}
             style={{ padding: '8px 20px', background: '#1b2a4a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
           >
             次の問題へ
@@ -629,12 +957,10 @@ function FlashMentalMathGame() {
 }
 
 // ==========================================
-// ミニゲーム切り替えコンテナ
+// ミニゲーム切り替え＆難易度選択ハブ
 // ==========================================
-type MiniGameId = 'battle' | 'whack' | 'just' | 'sort' | 'flash';
-
 const GAME_TABS: { id: MiniGameId; label: string }[] = [
-  { id: 'battle', label: '0.85秒バトル' },
+  { id: 'battle', label: '数字バトル' },
   { id: 'whack', label: '転売ヤー叩き' },
   { id: 'just', label: '1.00秒目押し' },
   { id: 'sort', label: '高速仕分け' },
@@ -643,6 +969,43 @@ const GAME_TABS: { id: MiniGameId; label: string }[] = [
 
 function WaitingMiniGameHub() {
   const [selectedGame, setSelectedGame] = useState<MiniGameId>('battle');
+  const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
+  const [unlocked, setUnlocked] = useState<DifficultyId[]>(() => readUnlockedDifficulties('battle'));
+  const [secretBanner, setSecretBanner] = useState<string>('');
+
+  // ゲーム切り替え時に解放状況を読み込み
+  useEffect(() => {
+    const u = readUnlockedDifficulties(selectedGame);
+    setUnlocked(u);
+    if (!u.includes(difficulty)) {
+      setDifficulty('normal');
+    }
+  }, [selectedGame]);
+
+  // 隠しコマンド: Shift + Z で全ゲームの EX モード即時解放
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.shiftKey && (e.key === 'Z' || e.key === 'z')) {
+        let latestUnlocks: DifficultyId[] = ['normal'];
+        (['battle', 'whack', 'just', 'sort', 'flash'] as MiniGameId[]).forEach((gId) => {
+          const updated = unlockDifficulty(gId, 'ex');
+          if (gId === selectedGame) {
+            latestUnlocks = updated;
+          }
+        });
+        setUnlocked(latestUnlocks);
+        setDifficulty('ex');
+        setSecretBanner('⚡ 隠しコマンド発動！全ゲームの EX（人類限界モード）が解放されました！');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedGame]);
+
+  const handleUnlockNext = (nextDiff: DifficultyId) => {
+    const updated = unlockDifficulty(selectedGame, nextDiff);
+    setUnlocked(updated);
+  };
 
   return (
     <div
@@ -655,8 +1018,26 @@ function WaitingMiniGameHub() {
         borderRadius: '8px'
       }}
     >
-      {/* ゲーム切り替えタブ */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', borderBottom: '1px solid #ddd', paddingBottom: '10px', marginBottom: '12px' }}>
+      {secretBanner && (
+        <div
+          style={{
+            background: '#f3e5f5',
+            color: '#6a1b9a',
+            border: '1px solid #8e24aa',
+            padding: '6px 10px',
+            borderRadius: '4px',
+            fontSize: '0.8em',
+            fontWeight: 'bold',
+            marginBottom: '10px',
+            textAlign: 'center'
+          }}
+        >
+          {secretBanner}
+        </div>
+      )}
+
+      {/* ゲーム選択タブ */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', borderBottom: '1px solid #ddd', paddingBottom: '8px', marginBottom: '8px' }}>
         {GAME_TABS.map((tab) => {
           const active = selectedGame === tab.id;
           return (
@@ -681,11 +1062,41 @@ function WaitingMiniGameHub() {
         })}
       </div>
 
-      {selectedGame === 'battle' && <NumberGateBattleGame />}
-      {selectedGame === 'whack' && <ResellerWhackGame />}
-      {selectedGame === 'just' && <JustStopGame />}
-      {selectedGame === 'sort' && <FastSortingGame />}
-      {selectedGame === 'flash' && <FlashMentalMathGame />}
+      {/* 難易度選択バー */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+        <span style={{ fontSize: '0.75em', color: '#706a5a', fontWeight: 'bold' }}>難易度:</span>
+        {DIFFICULTY_META.map((d) => {
+          const isUnlocked = unlocked.includes(d.id);
+          const isSelected = difficulty === d.id;
+          return (
+            <button
+              key={d.id}
+              type="button"
+              disabled={!isUnlocked}
+              onClick={() => isUnlocked && setDifficulty(d.id)}
+              title={isUnlocked ? d.label : '前の難易度をクリアすると解放されます'}
+              style={{
+                padding: '4px 10px',
+                fontSize: '0.75em',
+                fontWeight: 'bold',
+                background: !isUnlocked ? '#eeeeee' : isSelected ? d.color : '#ffffff',
+                color: !isUnlocked ? '#999999' : isSelected ? '#ffffff' : d.color,
+                border: `1px solid ${!isUnlocked ? '#cccccc' : d.color}`,
+                borderRadius: '4px',
+                cursor: isUnlocked ? 'pointer' : 'not-allowed'
+              }}
+            >
+              {isUnlocked ? d.label : `🔒 ${d.label}`}
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedGame === 'battle' && <NumberGateBattleGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+      {selectedGame === 'whack' && <ResellerWhackGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+      {selectedGame === 'just' && <JustStopGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+      {selectedGame === 'sort' && <FastSortingGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+      {selectedGame === 'flash' && <FlashMentalMathGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
     </div>
   );
 }
