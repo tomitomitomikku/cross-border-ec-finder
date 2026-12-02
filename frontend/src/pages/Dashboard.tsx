@@ -1,6 +1,7 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-import React, { useState, useEffect } from 'react';
+ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
 // --- 型定義 ---
 interface SmartItem {
@@ -24,6 +25,134 @@ interface MarketPriceResult {
   priceRangeLow?: number;
   priceRangeHigh?: number;
   note?: string;
+}
+
+interface NumberGate {
+  label: string;
+  apply: (n: number) => number;
+}
+
+const GATE_PAIRS: [NumberGate, NumberGate][] = [
+  [
+    { label: '×2', apply: (n) => n * 2 },
+    { label: '+10', apply: (n) => n + 10 }
+  ],
+  [
+    { label: '+15', apply: (n) => n + 15 },
+    { label: '-5', apply: (n) => Math.max(0, n - 5) }
+  ],
+  [
+    { label: '×3', apply: (n) => n * 3 },
+    { label: '÷2', apply: (n) => Math.floor(n / 2) }
+  ],
+  [
+    { label: '+25', apply: (n) => n + 25 },
+    { label: '×2', apply: (n) => n * 2 }
+  ]
+];
+
+function NumberGateWaitingGame() {
+  const [value, setValue] = useState<number>(1);
+  const [step, setStep] = useState<number>(0);
+  const [best, setBest] = useState<number>(1);
+  const [lastEffect, setLastEffect] = useState<string>('');
+
+  const [leftGate, rightGate] = GATE_PAIRS[step % GATE_PAIRS.length];
+
+  const chooseGate = (gate: NumberGate) => {
+    const nextValue = gate.apply(value);
+    setValue(nextValue);
+    setStep((prev) => prev + 1);
+    setLastEffect(`${gate.label} → ${nextValue}`);
+    if (nextValue > best) {
+      setBest(nextValue);
+    }
+  };
+
+  const resetGame = () => {
+    setValue(1);
+    setStep(0);
+    setLastEffect('');
+  };
+
+  return (
+    <div
+      style={{
+        marginTop: '14px',
+        padding: '16px',
+        background: '#ffffff',
+        color: '#1b1b1b',
+        border: '1px solid #1b2a4a',
+        borderRadius: '8px'
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.95em' }}>検索待ちミニゲーム：数字ゲート</strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>ベスト: {best}</span>
+      </div>
+
+      <div style={{ textAlign: 'center', margin: '10px 0' }}>
+        <div style={{ fontSize: '0.8em', color: '#706a5a' }}>現在の数値（{step}手目）</div>
+        <div style={{ fontSize: '2em', fontWeight: 'bold', color: '#1b2a4a' }}>{value}</div>
+        {lastEffect && (
+          <div style={{ fontSize: '0.8em', color: '#b23a2e', marginTop: '2px' }}>{lastEffect}</div>
+        )}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' }}>
+        <button
+          type="button"
+          onClick={() => chooseGate(leftGate)}
+          style={{
+            padding: '12px',
+            fontSize: '1.1em',
+            fontWeight: 'bold',
+            background: '#f8fafc',
+            color: '#1b2a4a',
+            border: '2px solid #1b2a4a',
+            borderRadius: '6px',
+            cursor: 'pointer'
+          }}
+        >
+          {leftGate.label}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => chooseGate(rightGate)}
+          style={{
+            padding: '12px',
+            fontSize: '1.1em',
+            fontWeight: 'bold',
+            background: '#f8fafc',
+            color: '#1b2a4a',
+            border: '2px solid #1b2a4a',
+            borderRadius: '6px',
+            cursor: 'pointer'
+          }}
+        >
+          {rightGate.label}
+        </button>
+      </div>
+
+      <div style={{ marginTop: '10px', textAlign: 'right' }}>
+        <button
+          type="button"
+          onClick={resetGame}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: '#706a5a',
+            fontSize: '0.8em',
+            textDecoration: 'underline',
+            cursor: 'pointer'
+          }}
+        >
+          リセット
+        </button>
+      </div>
+    </div>
+  );
 }
 
 const siteNames: Record<string, string> = {
@@ -56,18 +185,18 @@ export default function Dashboard() {
   const [keyword, setKeyword] = useState<string>('');
   const [exchangeRate, setExchangeRate] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
-  
+
   const [smartItems, setSmartItems] = useState<SmartItem[]>([]);
   const [smartError, setSmartError] = useState<boolean>(false);
   const [auctionUrls, setAuctionUrls] = useState<Record<string, string>>({});
   const [intent, setIntent] = useState<string>('unknown');
-  
+
   const [regionFilter, setRegionFilter] = useState<'all' | 'domestic' | 'overseas'>('all');
   const [activeTab, setActiveTab] = useState<'panelCurrent' | 'panelAuction'>('panelCurrent');
-  
+
   const [marketResult, setMarketResult] = useState<MarketPriceResult | null>(null);
   const [marketLoading, setMarketLoading] = useState<boolean>(false);
-  
+
   const [favoritedUrls, setFavoritedUrls] = useState<Set<string>>(new Set());
   const [hasSearched, setHasSearched] = useState<boolean>(false);
 
@@ -249,7 +378,12 @@ export default function Dashboard() {
         </div>
       )}
 
-      {loading && <div style={{ color: '#706a5a', margin: '12px 0' }}>検索中です、少々お待ちください…</div>}
+      {loading && (
+        <div style={{ margin: '12px 0' }}>
+          <div style={{ color: '#706a5a' }}>検索中です、少々お待ちください…</div>
+          <NumberGateWaitingGame />
+        </div>
+      )}
 
       {hasSearched && !loading && (
         <div>
@@ -312,10 +446,10 @@ export default function Dashboard() {
                   return (
                     <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #ccc', borderRadius: '6px', marginBottom: '10px', borderLeft: isRisky ? '4px solid #b23a2e' : '1px solid #ccc' }}>
                       <div>
-                        <a 
-                          href={item.url} 
-                          target="_blank" 
-                          rel="noopener noreferrer" 
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           onClick={(e) => {
                             if (isRisky && !confirm('このサイトは信頼性が低い可能性があります。それでも開きますか？')) {
                               e.preventDefault();
