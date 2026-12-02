@@ -686,6 +686,103 @@ app.delete('/api/favorites/:id', (req, res) => {
   res.json({ message: '削除しました' });
 });
 
+// ==========================================================
+// ミニゲーム スコア保存 & 全ユーザーランキング
+// ==========================================================
+db.exec(`
+  CREATE TABLE IF NOT EXISTS minigame_scores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    game_id TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, game_id)
+  )
+`);
+
+const VALID_GAME_IDS = new Set(['battle', 'whack', 'just', 'sort', 'flash']);
+const LOWER_IS_BETTER_GAMES = new Set(['just']);
+
+function isBetterScore(gameId, candidate, currentBest) {
+  if (currentBest === null || currentBest === undefined) return true;
+  if (LOWER_IS_BETTER_GAMES.has(gameId)) {
+    return candidate < currentBest;
+  }
+  return candidate > currentBest;
+}
+
+app.post('/api/minigame-scores', (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: 'ログインが必要です' });
+  }
+
+  const { gameId, score } = req.body;
+  const numericScore = Number(score);
+  if (!VALID_GAME_IDS.has(gameId) || !Number.isFinite(numericScore) || numericScore < 0) {
+    return res.status(400).json({ error: '不正なスコアデータです' });
+  }
+
+  const cleanScore = Math.round(numericScore);
+  const existing = db
+    .prepare('SELECT score FROM minigame_scores WHERE user_id = ? AND game_id = ?')
+    .get(req.session.userId, gameId);
+
+  if (!existing) {
+    db.prepare(
+      'INSERT INTO minigame_scores (user_id, game_id, score, updated_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)'
+    ).run(req.session.userId, gameId, cleanScore);
+    return res.json({ message: '初スコアを記録しました', bestScore: cleanScore, updated: true });
+  }
+
+  if (isBetterScore(gameId, cleanScore, existing.score)) {
+    db.prepare(
+      'UPDATE minigame_scores SET score = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND game_id = ?'
+    ).run(cleanScore, req.session.userId, gameId);
+    return res.json({ message: '自己ベストを更新しました', bestScore: cleanScore, updated: true });
+  }
+
+  return res.json({ message: '自己ベスト維持', bestScore: existing.score, updated: false });
+});
+
+app.get('/api/minigame-ranking', (req, res) => {
+  const gameId = req.query.gameId;
+  if (!VALID_GAME_IDS.has(gameId)) {
+    return res.status(400).json({ error: '不正なgameIdです' });
+  }
+
+  const orderDir = LOWER_IS_BETTER_GAMES.has(gameId) ? 'ASC' : 'DESC';
+  const rows = db
+    .prepare(
+      `
+      SELECT
+        m.user_id,
+        u.email,
+        m.score,
+        m.updated_at
+      FROM minigame_scores m
+      JOIN users u ON u.id = m.user_id
+      WHERE m.game_id = ?
+      ORDER BY m.score ${orderDir}, m.updated_at ASC
+      LIMIT 5
+      `
+    )
+    .all(gameId);
+
+  const ranking = rows.map((row, idx) => {
+    const rawName = String(row.email || 'user').split('@')[0];
+    const displayName = rawName.length > 12 ? `${rawName.slice(0, 12)}…` : rawName;
+    return {
+      rank: idx + 1,
+      userId: row.user_id,
+      displayName,
+      score: row.score,
+      updatedAt: row.updated_at
+    };
+  });
+
+  res.json({ gameId, ranking });
+});
+
 app.get('/api/me', (req, res) => {
   if (!req.session.userId) {
     return res.status(401).json({ error: '未ログインです' });
