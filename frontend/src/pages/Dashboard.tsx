@@ -1,4 +1,4 @@
- import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
@@ -39,11 +39,11 @@ const GATE_PAIRS: [NumberGate, NumberGate][] = [
   ],
   [
     { label: '+15', apply: (n) => n + 15 },
-    { label: '-5', apply: (n) => Math.max(0, n - 5) }
+    { label: '-5', apply: (n) => Math.max(1, n - 5) }
   ],
   [
     { label: '×3', apply: (n) => n * 3 },
-    { label: '÷2', apply: (n) => Math.floor(n / 2) }
+    { label: '÷2', apply: (n) => Math.max(1, Math.floor(n / 2)) }
   ],
   [
     { label: '+25', apply: (n) => n + 25 },
@@ -51,28 +51,57 @@ const GATE_PAIRS: [NumberGate, NumberGate][] = [
   ]
 ];
 
+const ENEMIES = [
+  { name: '見習いスライム軍団', power: 20 },
+  { name: '転売ヤーロボ', power: 80 },
+  { name: '怪しい激安サイト魔王', power: 300 },
+  { name: '巨大ドラゴン', power: 1200 },
+  { name: '伝説のオーバーロード', power: 5000 }
+];
+
 function NumberGateWaitingGame() {
   const [value, setValue] = useState<number>(1);
   const [step, setStep] = useState<number>(0);
+  const [stage, setStage] = useState<number>(0);
   const [best, setBest] = useState<number>(1);
-  const [lastEffect, setLastEffect] = useState<string>('');
+  const [log, setLog] = useState<string>('ゲートを選んで戦力を増やそう！');
+  const [isGameOver, setIsGameOver] = useState<boolean>(false);
 
-  const [leftGate, rightGate] = GATE_PAIRS[step % GATE_PAIRS.length];
+  // 3手ごとに敵バトル発生
+  const isBattleTurn = step > 0 && step % 3 === 0;
+  const currentEnemy = ENEMIES[stage % ENEMIES.length];
+  const enemyPower = currentEnemy.power * (Math.floor(stage / ENEMIES.length) + 1);
+
+  const [leftGate, rightGate] = GATE_PAIRS[(step + stage) % GATE_PAIRS.length];
 
   const chooseGate = (gate: NumberGate) => {
-    const nextValue = gate.apply(value);
+    if (isGameOver) return;
+    const nextValue = Math.max(1, gate.apply(value));
     setValue(nextValue);
     setStep((prev) => prev + 1);
-    setLastEffect(`${gate.label} → ${nextValue}`);
-    if (nextValue > best) {
-      setBest(nextValue);
+    setLog(`${gate.label} を選択！ 戦力が ${nextValue} になった`);
+    if (nextValue > best) setBest(nextValue);
+  };
+
+  const fightEnemy = () => {
+    if (value >= enemyPower) {
+      const remain = Math.max(1, value - Math.floor(enemyPower * 0.4));
+      setValue(remain);
+      setStage((prev) => prev + 1);
+      setStep((prev) => prev + 1);
+      setLog(`撃破！ ${currentEnemy.name}（${enemyPower}）を倒した！（残り戦力: ${remain}）`);
+    } else {
+      setIsGameOver(true);
+      setLog(`敗北… ${currentEnemy.name}（${enemyPower}）に戦力が足りなかった！`);
     }
   };
 
   const resetGame = () => {
     setValue(1);
     setStep(0);
-    setLastEffect('');
+    setStage(0);
+    setIsGameOver(false);
+    setLog('ゲートを選んで戦力を増やそう！');
   };
 
   return (
@@ -87,53 +116,100 @@ function NumberGateWaitingGame() {
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.95em' }}>検索待ちミニゲーム：数字ゲート</strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>ベスト: {best}</span>
+        <strong style={{ color: '#1b2a4a', fontSize: '0.95em' }}>
+          検索待ちミニゲーム：数字バトル（撃破数: {stage}）
+        </strong>
+        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>最大戦力: {best}</span>
       </div>
 
       <div style={{ textAlign: 'center', margin: '10px 0' }}>
-        <div style={{ fontSize: '0.8em', color: '#706a5a' }}>現在の数値（{step}手目）</div>
-        <div style={{ fontSize: '2em', fontWeight: 'bold', color: '#1b2a4a' }}>{value}</div>
-        {lastEffect && (
-          <div style={{ fontSize: '0.8em', color: '#b23a2e', marginTop: '2px' }}>{lastEffect}</div>
-        )}
+        <div style={{ fontSize: '0.8em', color: '#706a5a' }}>
+          次の敵: {currentEnemy.name}（必要戦力: {enemyPower}）
+        </div>
+        <div style={{ fontSize: '2em', fontWeight: 'bold', color: '#1b2a4a', margin: '4px 0' }}>
+          自分の戦力: {value}
+        </div>
+        <div style={{ fontSize: '0.85em', color: isGameOver ? '#b23a2e' : '#2d6a2d', fontWeight: 'bold' }}>
+          {log}
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' }}>
-        <button
-          type="button"
-          onClick={() => chooseGate(leftGate)}
-          style={{
-            padding: '12px',
-            fontSize: '1.1em',
-            fontWeight: 'bold',
-            background: '#f8fafc',
-            color: '#1b2a4a',
-            border: '2px solid #1b2a4a',
-            borderRadius: '6px',
-            cursor: 'pointer'
-          }}
-        >
-          {leftGate.label}
-        </button>
+      {isGameOver ? (
+        <div style={{ textAlign: 'center', marginTop: '12px' }}>
+          <button
+            type="button"
+            onClick={resetGame}
+            style={{
+              padding: '10px 24px',
+              fontSize: '1em',
+              fontWeight: 'bold',
+              background: '#b23a2e',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer'
+            }}
+          >
+            もう一度挑戦する
+          </button>
+        </div>
+      ) : isBattleTurn ? (
+        <div style={{ textAlign: 'center', marginTop: '12px' }}>
+          <button
+            type="button"
+            onClick={fightEnemy}
+            style={{
+              width: '100%',
+              padding: '12px',
+              fontSize: '1.1em',
+              fontWeight: 'bold',
+              background: value >= enemyPower ? '#b23a2e' : '#555555',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer'
+            }}
+          >
+            ⚔️ {currentEnemy.name}（{enemyPower}）と戦う！
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '12px' }}>
+          <button
+            type="button"
+            onClick={() => chooseGate(leftGate)}
+            style={{
+              padding: '12px',
+              fontSize: '1.1em',
+              fontWeight: 'bold',
+              background: '#f8fafc',
+              color: '#1b2a4a',
+              border: '2px solid #1b2a4a',
+              borderRadius: '6px',
+              cursor: 'pointer'
+            }}
+          >
+            {leftGate.label}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => chooseGate(rightGate)}
-          style={{
-            padding: '12px',
-            fontSize: '1.1em',
-            fontWeight: 'bold',
-            background: '#f8fafc',
-            color: '#1b2a4a',
-            border: '2px solid #1b2a4a',
-            borderRadius: '6px',
-            cursor: 'pointer'
-          }}
-        >
-          {rightGate.label}
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => chooseGate(rightGate)}
+            style={{
+              padding: '12px',
+              fontSize: '1.1em',
+              fontWeight: 'bold',
+              background: '#f8fafc',
+              color: '#1b2a4a',
+              border: '2px solid #1b2a4a',
+              borderRadius: '6px',
+              cursor: 'pointer'
+            }}
+          >
+            {rightGate.label}
+          </button>
+        </div>
+      )}
 
       <div style={{ marginTop: '10px', textAlign: 'right' }}>
         <button
