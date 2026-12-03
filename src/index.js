@@ -4,6 +4,7 @@ const cors = require('cors');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
 const { pool, query, initDatabase } = require('./db');
 const Anthropic = require('@anthropic-ai/sdk');
 
@@ -15,6 +16,7 @@ const DEV_MOCK = process.env.DEV_MOCK === '1';
 const cacheMinutesSetting = Number(process.env.CACHE_MINUTES ?? 60);
 const CACHE_MINUTES = Number.isFinite(cacheMinutesSetting) ? cacheMinutesSetting : 60;
 const WEB_SEARCH_MAX_USES = Number(process.env.WEB_SEARCH_MAX_USES) || 3;
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || 'kari-no-himitsu-kagi';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -80,6 +82,29 @@ app.use(session({
 }));
 
 app.use(express.static('public'));
+
+// ==========================================================
+// JWT トークン認証ヘルパー
+// ==========================================================
+function signAuthToken(userId) {
+  return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '7d' });
+}
+
+function getAuthenticatedUserId(req) {
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    try {
+      const payload = jwt.verify(token, JWT_SECRET);
+      if (payload && payload.userId) {
+        return payload.userId;
+      }
+    } catch (err) {
+      // 不正・期限切れトークンの場合はセッション側へフォールバック
+    }
+  }
+  return req.session?.userId || null;
+}
 
 // ---- ログイン試行回数制限（4回失敗で1時間ロック） ----
 const MAX_LOGIN_ATTEMPTS = 4;
@@ -569,7 +594,7 @@ app.post('/api/market-price', async (req, res) => {
   }
 });
 
-// ---- 認証・お気に入り等（PostgreSQL） ----
+// ---- 認証・お気に入り等（PostgreSQL + JWT） ----
 app.post('/api/signup', async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
@@ -659,7 +684,8 @@ app.post('/api/login', async (req, res) => {
 
     loginAttemptMap.delete(attemptKey);
     req.session.userId = user.id;
-    res.json({ message: 'ログインしました' });
+    const token = signAuthToken(user.id);
+    res.json({ message: 'ログインしました', token });
   } catch (err) {
     console.error('[login]', err);
     res.status(500).json({ error: 'ログイン処理中にエラーが発生しました' });
@@ -673,7 +699,8 @@ app.post('/api/logout', (req, res) => {
 });
 
 app.post('/api/favorites', async (req, res) => {
-  if (!req.session.userId) {
+  const userId = getAuthenticatedUserId(req);
+  if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
 
@@ -682,7 +709,7 @@ app.post('/api/favorites', async (req, res) => {
   try {
     await query(
       'INSERT INTO favorites (user_id, keyword, url, site_name) VALUES ($1, $2, $3, $4)',
-      [req.session.userId, keyword, url, siteName]
+      [userId, keyword, url, siteName]
     );
     res.json({ message: 'お気に入りに追加しました' });
   } catch (err) {
@@ -695,14 +722,15 @@ app.post('/api/favorites', async (req, res) => {
 });
 
 app.get('/api/favorites', async (req, res) => {
-  if (!req.session.userId) {
+  const userId = getAuthenticatedUserId(req);
+  if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
 
   try {
     const { rows } = await query(
       'SELECT * FROM favorites WHERE user_id = $1 ORDER BY id DESC',
-      [req.session.userId]
+      [userId]
     );
     res.json(rows);
   } catch (err) {
@@ -712,14 +740,15 @@ app.get('/api/favorites', async (req, res) => {
 });
 
 app.delete('/api/favorites/:id', async (req, res) => {
-  if (!req.session.userId) {
+  const userId = getAuthenticatedUserId(req);
+  if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
 
   try {
     await query(
       'DELETE FROM favorites WHERE id = $1 AND user_id = $2',
-      [req.params.id, req.session.userId]
+      [req.params.id, userId]
     );
     res.json({ message: '削除しました' });
   } catch (err) {
@@ -744,7 +773,8 @@ function isBetterScore(gameId, candidate, currentBest) {
 }
 
 app.post('/api/minigame-scores', async (req, res) => {
-  if (!req.session.userId) {
+  const userId = getAuthenticatedUserId(req);
+  if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
 
@@ -764,7 +794,7 @@ app.post('/api/minigame-scores', async (req, res) => {
   try {
     const { rows } = await query(
       'SELECT score FROM minigame_scores WHERE user_id = $1 AND game_id = $2 AND difficulty = $3',
-      [req.session.userId, gameId, difficulty]
+      [userId, gameId, difficulty]
     );
     const existing = rows[0];
 
@@ -772,7 +802,7 @@ app.post('/api/minigame-scores', async (req, res) => {
       await query(
         `INSERT INTO minigame_scores (user_id, game_id, difficulty, score, updated_at)
          VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)`,
-        [req.session.userId, gameId, difficulty, cleanScore]
+        [userId, gameId, difficulty, cleanScore]
       );
       return res.json({ message: '初スコアを記録しました', bestScore: cleanScore, updated: true });
     }
@@ -782,7 +812,7 @@ app.post('/api/minigame-scores', async (req, res) => {
         `UPDATE minigame_scores
          SET score = $1, updated_at = CURRENT_TIMESTAMP
          WHERE user_id = $2 AND game_id = $3 AND difficulty = $4`,
-        [cleanScore, req.session.userId, gameId, difficulty]
+        [cleanScore, userId, gameId, difficulty]
       );
       return res.json({ message: '自己ベストを更新しました', bestScore: cleanScore, updated: true });
     }
@@ -840,10 +870,11 @@ app.get('/api/minigame-ranking', async (req, res) => {
 });
 
 app.get('/api/me', (req, res) => {
-  if (!req.session.userId) {
+  const userId = getAuthenticatedUserId(req);
+  if (!userId) {
     return res.status(401).json({ error: '未ログインです' });
   }
-  res.json({ userId: req.session.userId });
+  res.json({ userId });
 });
 
 initDatabase()
