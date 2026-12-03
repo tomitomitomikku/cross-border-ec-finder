@@ -956,6 +956,49 @@ function FlashMentalMathGame({ difficulty, onUnlockNext }: GameProps) {
 }
 
 // ==========================================
+// マリオパーティ風 ルール説明データ
+// ==========================================
+interface GameRuleInfo {
+  title: string;
+  rule: string;
+  control: string;
+  getClearCondition: (difficulty: DifficultyId) => string;
+}
+
+const GAME_RULES: Record<MiniGameId, GameRuleInfo> = {
+  battle: {
+    title: '数字ゲートバトル',
+    rule: 'ゲートで戦力を伸ばし、3ターンごとの敵を撃破しよう！',
+    control: '4つのゲートボタン（またはバトルボタン）をクリック',
+    getClearCondition: (d) => `${BATTLE_CONFIG[d].clearKills}体撃破（制限${(BATTLE_CONFIG[d].timeLimitMs / 1000).toFixed(2)}秒）`
+  },
+  whack: {
+    title: '偽サイト・転売ヤー叩き',
+    rule: '転売ヤー（+10点）・偽サイト（+15点）を叩こう！優良店は減点！',
+    control: '3×3マスに出たアイコンをクリック',
+    getClearCondition: (d) => `10秒間で ${WHACK_CONFIG[d].clearScore}点以上`
+  },
+  just: {
+    title: '1.00秒目押し',
+    rule: '途中で消えるタイマーを心の中で数えて、1.000秒ぴったりを狙おう！',
+    control: '「ストップ！」ボタンを1回クリック',
+    getClearCondition: (d) => `1.000秒との誤差 ±${(JUST_CONFIG[d].clearToleranceMs / 1000).toFixed(3)}秒以内`
+  },
+  sort: {
+    title: '高速仕分け',
+    rule: '表示された通販サイトが「国内」か「海外」かを素早く仕分けよう！',
+    control: '「🇯🇵 国内サイト」または「🌎 海外サイト」をクリック',
+    getClearCondition: (d) => `${SORT_CONFIG[d].clearCombo}コンボ達成`
+  },
+  flash: {
+    title: '瞬間暗算',
+    rule: '一瞬だけ表示される数字を覚えて、合計値を4択から選ぼう！',
+    control: '数字が消えたあと、合計のボタンをクリック',
+    getClearCondition: (d) => `${FLASH_CONFIG[d].clearStreak}問連続正解（表示${(FLASH_CONFIG[d].flashMs / 1000).toFixed(2)}秒）`
+  }
+};
+
+// ==========================================
 // ミニゲーム切り替え＆難易度選択ハブ
 // ==========================================
 const GAME_TABS: { id: MiniGameId; label: string }[] = [
@@ -971,6 +1014,8 @@ function WaitingMiniGameHub() {
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
   const [unlocked, setUnlocked] = useState<DifficultyId[]>(() => readUnlockedDifficulties('battle'));
   const [secretBanner, setSecretBanner] = useState<string>('');
+  const [isRuleScreen, setIsRuleScreen] = useState<boolean>(true);
+  const [startCount, setStartCount] = useState<number>(0);
 
   useEffect(() => {
     const u = readUnlockedDifficulties(selectedGame);
@@ -978,6 +1023,7 @@ function WaitingMiniGameHub() {
     if (!u.includes(difficulty)) {
       setDifficulty('normal');
     }
+    setIsRuleScreen(true);
   }, [selectedGame]);
 
   useEffect(() => {
@@ -992,6 +1038,7 @@ function WaitingMiniGameHub() {
         });
         setUnlocked(latestUnlocks);
         setDifficulty('ex');
+        setIsRuleScreen(true);
         setSecretBanner('⚡ 隠しコマンド発動！全ゲームの EX（人類限界モード）が解放されました！');
       }
     };
@@ -1003,6 +1050,13 @@ function WaitingMiniGameHub() {
     const updated = unlockDifficulty(selectedGame, nextDiff);
     setUnlocked(updated);
   };
+
+  const handleStartGame = () => {
+    setStartCount((c) => c + 1);
+    setIsRuleScreen(false);
+  };
+
+  const ruleInfo = GAME_RULES[selectedGame];
 
   return (
     <div
@@ -1059,41 +1113,132 @@ function WaitingMiniGameHub() {
         })}
       </div>
 
-      {/* 難易度選択バー */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
-        <span style={{ fontSize: '0.75em', color: '#706a5a', fontWeight: 'bold' }}>難易度:</span>
-        {DIFFICULTY_META.map((d) => {
-          const isUnlocked = unlocked.includes(d.id);
-          const isSelected = difficulty === d.id;
-          return (
-            <button
-              key={d.id}
-              type="button"
-              disabled={!isUnlocked}
-              onClick={() => isUnlocked && setDifficulty(d.id)}
-              title={isUnlocked ? d.label : '前の難易度をクリアすると解放されます'}
-              style={{
-                padding: '4px 10px',
-                fontSize: '0.75em',
-                fontWeight: 'bold',
-                background: !isUnlocked ? '#eeeeee' : isSelected ? d.color : '#ffffff',
-                color: !isUnlocked ? '#999999' : isSelected ? '#ffffff' : d.color,
-                border: `1px solid ${!isUnlocked ? '#cccccc' : d.color}`,
-                borderRadius: '4px',
-                cursor: isUnlocked ? 'pointer' : 'not-allowed'
-              }}
-            >
-              {isUnlocked ? d.label : `🔒 ${d.label}`}
-            </button>
-          );
-        })}
+      {/* 難易度選択バー＋ルール確認ボタン */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '0.75em', color: '#706a5a', fontWeight: 'bold' }}>難易度:</span>
+          {DIFFICULTY_META.map((d) => {
+            const isUnlocked = unlocked.includes(d.id);
+            const isSelected = difficulty === d.id;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                disabled={!isUnlocked}
+                onClick={() => {
+                  if (isUnlocked) {
+                    setDifficulty(d.id);
+                    setIsRuleScreen(true);
+                  }
+                }}
+                title={isUnlocked ? d.label : '前の難易度をクリアすると解放されます'}
+                style={{
+                  padding: '4px 10px',
+                  fontSize: '0.75em',
+                  fontWeight: 'bold',
+                  background: !isUnlocked ? '#eeeeee' : isSelected ? d.color : '#ffffff',
+                  color: !isUnlocked ? '#999999' : isSelected ? '#ffffff' : d.color,
+                  border: `1px solid ${!isUnlocked ? '#cccccc' : d.color}`,
+                  borderRadius: '4px',
+                  cursor: isUnlocked ? 'pointer' : 'not-allowed'
+                }}
+              >
+                {isUnlocked ? d.label : `🔒 ${d.label}`}
+              </button>
+            );
+          })}
+        </div>
+
+        {!isRuleScreen && (
+          <button
+            type="button"
+            onClick={() => setIsRuleScreen(true)}
+            style={{
+              padding: '4px 10px',
+              fontSize: '0.75em',
+              fontWeight: 'bold',
+              background: '#fff8e1',
+              color: '#8a6d1d',
+              border: '1px solid #d4b45c',
+              borderRadius: '4px',
+              cursor: 'pointer'
+            }}
+          >
+            📖 ルール確認
+          </button>
+        )}
       </div>
 
-      {selectedGame === 'battle' && <NumberGateBattleGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'whack' && <ResellerWhackGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'just' && <JustStopGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'sort' && <FastSortingGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'flash' && <FlashMentalMathGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+      {/* マリオパーティ風 ルール説明画面 */}
+      {isRuleScreen ? (
+        <div
+          style={{
+            background: '#fdfaf2',
+            border: '2px solid #1b2a4a',
+            borderRadius: '8px',
+            padding: '14px',
+            textAlign: 'center'
+          }}
+        >
+          <div style={{ fontSize: '0.75em', fontWeight: 'bold', color: '#b23a2e', marginBottom: '4px' }}>
+            MINIGAME GUIDE
+          </div>
+          <div style={{ fontSize: '1.15em', fontWeight: 'bold', color: '#1b2a4a', marginBottom: '10px' }}>
+            {ruleInfo.title}
+          </div>
+
+          <div
+            style={{
+              textAlign: 'left',
+              background: '#ffffff',
+              border: '1px solid #ddd',
+              borderRadius: '6px',
+              padding: '10px 12px',
+              fontSize: '0.84em',
+              lineHeight: 1.6,
+              marginBottom: '12px'
+            }}
+          >
+            <div>
+              <strong style={{ color: '#1b2a4a' }}>🎯 ルール：</strong>
+              {ruleInfo.rule}
+            </div>
+            <div>
+              <strong style={{ color: '#1b2a4a' }}>👆 操作：</strong>
+              {ruleInfo.control}
+            </div>
+            <div>
+              <strong style={{ color: '#2d6a2d' }}>🏆 クリア条件：</strong>
+              {ruleInfo.getClearCondition(difficulty)}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartGame}
+            style={{
+              padding: '10px 28px',
+              fontSize: '1em',
+              fontWeight: 'bold',
+              background: '#b23a2e',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer'
+            }}
+          >
+            ▶ スタート！
+          </button>
+        </div>
+      ) : (
+        <div key={`${selectedGame}-${difficulty}-${startCount}`}>
+          {selectedGame === 'battle' && <NumberGateBattleGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'whack' && <ResellerWhackGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'just' && <JustStopGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'sort' && <FastSortingGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'flash' && <FlashMentalMathGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+        </div>
+      )}
     </div>
   );
 }
