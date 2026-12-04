@@ -247,7 +247,6 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
       if (remain <= 0) {
         window.clearInterval(timer);
         if (difficulty === 'normal') {
-          // NORMALは時間切れでも一番右のゲートに自動突入
           const autoGate = gates[0];
           const nextVal = Math.max(1, autoGate.apply(value));
           setValue(nextVal);
@@ -957,6 +956,49 @@ function FlashMentalMathGame({ difficulty, onUnlockNext }: GameProps) {
 }
 
 // ==========================================
+// マリオパーティ風 ルール説明データ
+// ==========================================
+interface GameRuleInfo {
+  title: string;
+  rule: string;
+  control: string;
+  getClearCondition: (difficulty: DifficultyId) => string;
+}
+
+const GAME_RULES: Record<MiniGameId, GameRuleInfo> = {
+  battle: {
+    title: '数字ゲートバトル',
+    rule: 'ゲートで戦力を伸ばし、3ターンごとの敵を撃破しよう！',
+    control: '4つのゲートボタン（またはバトルボタン）をクリック',
+    getClearCondition: (d) => `${BATTLE_CONFIG[d].clearKills}体撃破（制限${(BATTLE_CONFIG[d].timeLimitMs / 1000).toFixed(2)}秒）`
+  },
+  whack: {
+    title: '偽サイト・転売ヤー叩き',
+    rule: '転売ヤー（+10点）・偽サイト（+15点）を叩こう！優良店は減点！',
+    control: '3×3マスに出たアイコンをクリック',
+    getClearCondition: (d) => `10秒間で ${WHACK_CONFIG[d].clearScore}点以上`
+  },
+  just: {
+    title: '1.00秒目押し',
+    rule: '途中で消えるタイマーを心の中で数えて、1.000秒ぴったりを狙おう！',
+    control: '「ストップ！」ボタンを1回クリック',
+    getClearCondition: (d) => `1.000秒との誤差 ±${(JUST_CONFIG[d].clearToleranceMs / 1000).toFixed(3)}秒以内`
+  },
+  sort: {
+    title: '高速仕分け',
+    rule: '表示された通販サイトが「国内」か「海外」かを素早く仕分けよう！',
+    control: '「🇯🇵 国内サイト」または「🌎 海外サイト」をクリック',
+    getClearCondition: (d) => `${SORT_CONFIG[d].clearCombo}コンボ達成`
+  },
+  flash: {
+    title: '瞬間暗算',
+    rule: '一瞬だけ表示される数字を覚えて、合計値を4択から選ぼう！',
+    control: '数字が消えたあと、合計のボタンをクリック',
+    getClearCondition: (d) => `${FLASH_CONFIG[d].clearStreak}問連続正解（表示${(FLASH_CONFIG[d].flashMs / 1000).toFixed(2)}秒）`
+  }
+};
+
+// ==========================================
 // ミニゲーム切り替え＆難易度選択ハブ
 // ==========================================
 const GAME_TABS: { id: MiniGameId; label: string }[] = [
@@ -972,17 +1014,18 @@ function WaitingMiniGameHub() {
   const [difficulty, setDifficulty] = useState<DifficultyId>('normal');
   const [unlocked, setUnlocked] = useState<DifficultyId[]>(() => readUnlockedDifficulties('battle'));
   const [secretBanner, setSecretBanner] = useState<string>('');
+  const [isRuleScreen, setIsRuleScreen] = useState<boolean>(true);
+  const [startCount, setStartCount] = useState<number>(0);
 
-  // ゲーム切り替え時に解放状況を読み込み
   useEffect(() => {
     const u = readUnlockedDifficulties(selectedGame);
     setUnlocked(u);
     if (!u.includes(difficulty)) {
       setDifficulty('normal');
     }
+    setIsRuleScreen(true);
   }, [selectedGame]);
 
-  // 隠しコマンド: Shift + Z で全ゲームの EX モード即時解放
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.shiftKey && (e.key === 'Z' || e.key === 'z')) {
@@ -995,6 +1038,7 @@ function WaitingMiniGameHub() {
         });
         setUnlocked(latestUnlocks);
         setDifficulty('ex');
+        setIsRuleScreen(true);
         setSecretBanner('⚡ 隠しコマンド発動！全ゲームの EX（人類限界モード）が解放されました！');
       }
     };
@@ -1006,6 +1050,13 @@ function WaitingMiniGameHub() {
     const updated = unlockDifficulty(selectedGame, nextDiff);
     setUnlocked(updated);
   };
+
+  const handleStartGame = () => {
+    setStartCount((c) => c + 1);
+    setIsRuleScreen(false);
+  };
+
+  const ruleInfo = GAME_RULES[selectedGame];
 
   return (
     <div
@@ -1062,41 +1113,132 @@ function WaitingMiniGameHub() {
         })}
       </div>
 
-      {/* 難易度選択バー */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
-        <span style={{ fontSize: '0.75em', color: '#706a5a', fontWeight: 'bold' }}>難易度:</span>
-        {DIFFICULTY_META.map((d) => {
-          const isUnlocked = unlocked.includes(d.id);
-          const isSelected = difficulty === d.id;
-          return (
-            <button
-              key={d.id}
-              type="button"
-              disabled={!isUnlocked}
-              onClick={() => isUnlocked && setDifficulty(d.id)}
-              title={isUnlocked ? d.label : '前の難易度をクリアすると解放されます'}
-              style={{
-                padding: '4px 10px',
-                fontSize: '0.75em',
-                fontWeight: 'bold',
-                background: !isUnlocked ? '#eeeeee' : isSelected ? d.color : '#ffffff',
-                color: !isUnlocked ? '#999999' : isSelected ? '#ffffff' : d.color,
-                border: `1px solid ${!isUnlocked ? '#cccccc' : d.color}`,
-                borderRadius: '4px',
-                cursor: isUnlocked ? 'pointer' : 'not-allowed'
-              }}
-            >
-              {isUnlocked ? d.label : `🔒 ${d.label}`}
-            </button>
-          );
-        })}
+      {/* 難易度選択バー＋ルール確認ボタン */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '0.75em', color: '#706a5a', fontWeight: 'bold' }}>難易度:</span>
+          {DIFFICULTY_META.map((d) => {
+            const isUnlocked = unlocked.includes(d.id);
+            const isSelected = difficulty === d.id;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                disabled={!isUnlocked}
+                onClick={() => {
+                  if (isUnlocked) {
+                    setDifficulty(d.id);
+                    setIsRuleScreen(true);
+                  }
+                }}
+                title={isUnlocked ? d.label : '前の難易度をクリアすると解放されます'}
+                style={{
+                  padding: '4px 10px',
+                  fontSize: '0.75em',
+                  fontWeight: 'bold',
+                  background: !isUnlocked ? '#eeeeee' : isSelected ? d.color : '#ffffff',
+                  color: !isUnlocked ? '#999999' : isSelected ? '#ffffff' : d.color,
+                  border: `1px solid ${!isUnlocked ? '#cccccc' : d.color}`,
+                  borderRadius: '4px',
+                  cursor: isUnlocked ? 'pointer' : 'not-allowed'
+                }}
+              >
+                {isUnlocked ? d.label : `🔒 ${d.label}`}
+              </button>
+            );
+          })}
+        </div>
+
+        {!isRuleScreen && (
+          <button
+            type="button"
+            onClick={() => setIsRuleScreen(true)}
+            style={{
+              padding: '4px 10px',
+              fontSize: '0.75em',
+              fontWeight: 'bold',
+              background: '#fff8e1',
+              color: '#8a6d1d',
+              border: '1px solid #d4b45c',
+              borderRadius: '4px',
+              cursor: 'pointer'
+            }}
+          >
+            📖 ルール確認
+          </button>
+        )}
       </div>
 
-      {selectedGame === 'battle' && <NumberGateBattleGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'whack' && <ResellerWhackGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'just' && <JustStopGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'sort' && <FastSortingGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
-      {selectedGame === 'flash' && <FlashMentalMathGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+      {/* マリオパーティ風 ルール説明画面 */}
+      {isRuleScreen ? (
+        <div
+          style={{
+            background: '#fdfaf2',
+            border: '2px solid #1b2a4a',
+            borderRadius: '8px',
+            padding: '14px',
+            textAlign: 'center'
+          }}
+        >
+          <div style={{ fontSize: '0.75em', fontWeight: 'bold', color: '#b23a2e', marginBottom: '4px' }}>
+            MINIGAME GUIDE
+          </div>
+          <div style={{ fontSize: '1.15em', fontWeight: 'bold', color: '#1b2a4a', marginBottom: '10px' }}>
+            {ruleInfo.title}
+          </div>
+
+          <div
+            style={{
+              textAlign: 'left',
+              background: '#ffffff',
+              border: '1px solid #ddd',
+              borderRadius: '6px',
+              padding: '10px 12px',
+              fontSize: '0.84em',
+              lineHeight: 1.6,
+              marginBottom: '12px'
+            }}
+          >
+            <div>
+              <strong style={{ color: '#1b2a4a' }}>🎯 ルール：</strong>
+              {ruleInfo.rule}
+            </div>
+            <div>
+              <strong style={{ color: '#1b2a4a' }}>👆 操作：</strong>
+              {ruleInfo.control}
+            </div>
+            <div>
+              <strong style={{ color: '#2d6a2d' }}>🏆 クリア条件：</strong>
+              {ruleInfo.getClearCondition(difficulty)}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartGame}
+            style={{
+              padding: '10px 28px',
+              fontSize: '1em',
+              fontWeight: 'bold',
+              background: '#b23a2e',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '6px',
+              cursor: 'pointer'
+            }}
+          >
+            ▶ スタート！
+          </button>
+        </div>
+      ) : (
+        <div key={`${selectedGame}-${difficulty}-${startCount}`}>
+          {selectedGame === 'battle' && <NumberGateBattleGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'whack' && <ResellerWhackGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'just' && <JustStopGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'sort' && <FastSortingGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+          {selectedGame === 'flash' && <FlashMentalMathGame difficulty={difficulty} onUnlockNext={handleUnlockNext} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -1130,6 +1272,10 @@ const intentLabels: Record<string, string> = {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+
+  const [viewMode, setViewMode] = useState<'search' | 'game'>('search');
+  const [searchDoneNotice, setSearchDoneNotice] = useState<boolean>(false);
+  const [marketDoneNotice, setMarketDoneNotice] = useState<boolean>(false);
 
   const [keyword, setKeyword] = useState<string>('');
   const [exchangeRate, setExchangeRate] = useState<string | null>(null);
@@ -1183,6 +1329,7 @@ export default function Dashboard() {
 
     setLoading(true);
     setHasSearched(true);
+    setSearchDoneNotice(false);
     setSmartItems([]);
     setSmartError(false);
     setAuctionUrls({});
@@ -1223,13 +1370,17 @@ export default function Dashboard() {
     setSmartItems(items);
     setAuctionUrls(auctions);
     setLoading(false);
-
     setActiveTab(detectedIntent === 'auction' ? 'panelAuction' : 'panelCurrent');
+
+    if (viewMode === 'game') {
+      setSearchDoneNotice(true);
+    }
   };
 
   const handleMarketCheck = async () => {
     if (!keyword.trim()) return;
     setMarketLoading(true);
+    setMarketDoneNotice(false);
     setMarketResult(null);
 
     try {
@@ -1245,6 +1396,10 @@ export default function Dashboard() {
       setMarketResult({ sufficient: false, error: '相場の取得に失敗しました。' });
     }
     setMarketLoading(false);
+
+    if (viewMode === 'game') {
+      setMarketDoneNotice(true);
+    }
   };
 
   const handleFavorite = async (url: string, siteName: string) => {
@@ -1281,18 +1436,42 @@ export default function Dashboard() {
   return (
     <div style={{ maxWidth: '900px', margin: '30px auto', padding: '20px', fontFamily: "'Noto Sans JP', sans-serif" }}>
       <nav style={{ display: 'flex', justifyContent: 'flex-end', gap: '15px', marginBottom: '20px', borderBottom: '1px solid #ccc', paddingBottom: '10px' }}>
+        <button
+          type="button"
+          onClick={() => {
+            if (viewMode === 'game') {
+              setSearchDoneNotice(false);
+              setMarketDoneNotice(false);
+              setViewMode('search');
+            } else {
+              setViewMode('game');
+            }
+          }}
+          style={{
+            background: viewMode === 'game' ? '#1b2a4a' : 'none',
+            color: viewMode === 'game' ? '#fff' : '#0066cc',
+            border: 'none',
+            padding: viewMode === 'game' ? '4px 10px' : '0',
+            borderRadius: '4px',
+            cursor: 'pointer',
+            fontWeight: viewMode === 'game' ? 'bold' : 'normal'
+          }}
+        >
+          {viewMode === 'game' ? '検索結果・画面へ戻る' : 'ミニゲーム'}
+        </button>
         <button onClick={() => navigate('/mypage')} style={{ background: 'none', border: 'none', color: '#0066cc', cursor: 'pointer' }}>マイページ</button>
         <button onClick={() => navigate('/help')} style={{ background: 'none', border: 'none', color: '#0066cc', cursor: 'pointer' }}>ヘルプ</button>
         <button onClick={handleLogout} style={{ background: '#f44336', color: 'white', border: 'none', padding: '5px 10px', borderRadius: '4px', cursor: 'pointer' }}>ログアウト</button>
       </nav>
 
-      <h1>商品を探す</h1>
+      <h1>{viewMode === 'game' ? 'ミニゲーム（検索しながらプレイ可能）' : '商品を探す'}</h1>
       {exchangeRate && (
         <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '16px' }}>
           参考為替レート: 1ドル ≒ {exchangeRate}円 (送料・関税別)
         </div>
       )}
 
+      {/* ゲーム中でも裏側で検索・相場調査を実行できるフォーム */}
       <form onSubmit={handleSearch} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '20px' }}>
         <input
           type="text"
@@ -1301,173 +1480,239 @@ export default function Dashboard() {
           placeholder="例: ナイキの限定スニーカーが欲しい"
           style={{ flex: '1', minWidth: '250px', padding: '10px', fontSize: '1em', border: '1px solid #ccc', borderRadius: '4px' }}
         />
-        <button type="submit" style={{ padding: '10px 20px', background: '#333', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>検索</button>
+        <button type="submit" disabled={loading} style={{ padding: '10px 20px', background: '#333', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+          {loading ? '検索中…' : '検索'}
+        </button>
         <button type="button" onClick={handleMarketCheck} disabled={marketLoading} style={{ padding: '10px 20px', background: '#b23a2e', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
           {marketLoading ? '調査中…' : '相場'}
         </button>
-        <button type="button" onClick={() => { setKeyword(''); setHasSearched(false); setMarketResult(null); }} style={{ padding: '10px 20px', background: 'none', border: '1px solid #333', borderRadius: '4px', cursor: 'pointer' }}>リセット</button>
+        <button
+          type="button"
+          onClick={() => {
+            setKeyword('');
+            setHasSearched(false);
+            setMarketResult(null);
+            setSearchDoneNotice(false);
+            setMarketDoneNotice(false);
+          }}
+          style={{ padding: '10px 20px', background: 'none', border: '1px solid #333', borderRadius: '4px', cursor: 'pointer' }}
+        >
+          リセット
+        </button>
       </form>
 
-      {marketLoading && (
-        <div style={{ margin: '12px 0' }}>
-          <div style={{ color: '#706a5a' }}>相場を調査中です、少々お待ちください…</div>
-          <WaitingMiniGameHub />
-        </div>
-      )}
-
-      {marketResult && (
-        <div style={{ border: '2px solid #333', background: '#fff', padding: '18px', marginBottom: '20px', borderRadius: '4px' }}>
-          {!marketResult.sufficient ? (
-            <div style={{ color: '#b23a2e' }}>{marketResult.message || marketResult.error}</div>
-          ) : (
-            <div>
-              <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '4px' }}>
-                発売時期: {marketResult.releaseDate || '不明'} / 発売元: {marketResult.manufacturer || '不明'}
-              </div>
-              <div style={{ marginBottom: '8px' }}>{marketResult.description || ''}</div>
-              <div style={{ fontSize: '1.4em', color: '#b23a2e', fontWeight: 'bold', margin: '8px 0' }}>
-                {marketResult.priceRangeLow?.toLocaleString()}円 〜 {marketResult.priceRangeHigh?.toLocaleString()}円
-              </div>
-              <div style={{ fontSize: '0.85em', color: '#706a5a' }}>{marketResult.note || ''}</div>
+      {viewMode === 'game' ? (
+        <div>
+          {(loading || marketLoading) && (
+            <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '8px' }}>
+              {loading ? '裏側で商品を検索中です…（ゲームはそのまま続けられます）' : '裏側で相場を調査中です…（ゲームはそのまま続けられます）'}
             </div>
           )}
-        </div>
-      )}
 
-      {loading && (
-        <div style={{ margin: '12px 0' }}>
-          <div style={{ color: '#706a5a' }}>検索中です、少々お待ちください…</div>
+          {!loading && searchDoneNotice && hasSearched && (
+            <div style={{ background: '#e3f0e3', border: '1px solid #2d6a2d', padding: '10px 14px', borderRadius: '6px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+              <span style={{ color: '#2d6a2d', fontWeight: 'bold', fontSize: '0.9em' }}>
+                検索が完了しました！
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchDoneNotice(false);
+                  setMarketDoneNotice(false);
+                  setViewMode('search');
+                }}
+                style={{ padding: '6px 14px', background: '#2d6a2d', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+              >
+                検索結果を見る
+              </button>
+            </div>
+          )}
+
+          {!marketLoading && marketDoneNotice && marketResult && (
+            <div style={{ background: '#e3f0e3', border: '1px solid #2d6a2d', padding: '10px 14px', borderRadius: '6px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+              <span style={{ color: '#2d6a2d', fontWeight: 'bold', fontSize: '0.9em' }}>
+                相場調査が完了しました！
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchDoneNotice(false);
+                  setMarketDoneNotice(false);
+                  setViewMode('search');
+                }}
+                style={{ padding: '6px 14px', background: '#2d6a2d', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+              >
+                相場結果を見る
+              </button>
+            </div>
+          )}
+
           <WaitingMiniGameHub />
         </div>
-      )}
-
-      {hasSearched && !loading && (
-        <div>
-          <p style={{ fontSize: '0.8em', color: '#706a5a', margin: '8px 0' }}>
-            {intentLabels[intent] || intentLabels.unknown}
-          </p>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0' }}>
-            <span style={{ fontSize: '0.85em', color: '#706a5a' }}>表示するサイト:</span>
-            <div style={{ display: 'inline-flex', border: '1px solid #333', borderRadius: '4px', overflow: 'hidden' }}>
-              {(['all', 'domestic', 'overseas'] as const).map((scope) => (
-                <button
-                  key={scope}
-                  type="button"
-                  onClick={() => setRegionFilter(scope)}
-                  style={{
-                    padding: '6px 18px',
-                    background: regionFilter === scope ? '#333' : 'transparent',
-                    color: regionFilter === scope ? '#fff' : '#333',
-                    border: 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  {scope === 'all' ? '国内外' : scope === 'domestic' ? '国内' : '国外'}
-                </button>
-              ))}
+      ) : (
+        <>
+          {marketLoading && (
+            <div style={{ margin: '12px 0' }}>
+              <div style={{ color: '#706a5a' }}>相場を調査中です、少々お待ちください…</div>
+              <WaitingMiniGameHub />
             </div>
-          </div>
+          )}
 
-          <div style={{ display: 'flex', borderBottom: '2px solid #333', marginTop: '20px' }}>
-            <button
-              onClick={() => setActiveTab('panelCurrent')}
-              style={{ padding: '10px 20px', background: 'none', border: 'none', borderBottom: activeTab === 'panelCurrent' ? '3px solid #b23a2e' : '3px solid transparent', fontWeight: activeTab === 'panelCurrent' ? 'bold' : 'normal', cursor: 'pointer' }}
-            >
-              現行販売
-            </button>
-            <button
-              onClick={() => setActiveTab('panelAuction')}
-              style={{ padding: '10px 20px', background: 'none', border: 'none', borderBottom: activeTab === 'panelAuction' ? '3px solid #b23a2e' : '3px solid transparent', fontWeight: activeTab === 'panelAuction' ? 'bold' : 'normal', cursor: 'pointer' }}
-            >
-              過去の相場
-            </button>
-          </div>
-
-          {activeTab === 'panelCurrent' && (
-            <div style={{ paddingTop: '16px' }}>
-              {overseasShown && (
-                <div style={{ fontSize: '0.8em', color: '#8a6d1d', background: '#f7f0dc', padding: '8px 12px', marginBottom: '12px' }}>
-                  海外サイトは、アクセスすると日本版のサイトに自動で転送される場合があります。転送された場合は、ページ内の国・地域の設定から切り替えてください。
+          {marketResult && (
+            <div style={{ border: '2px solid #333', background: '#fff', padding: '18px', marginBottom: '20px', borderRadius: '4px' }}>
+              {!marketResult.sufficient ? (
+                <div style={{ color: '#b23a2e' }}>{marketResult.message || marketResult.error}</div>
+              ) : (
+                <div>
+                  <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '4px' }}>
+                    発売時期: {marketResult.releaseDate || '不明'} / 発売元: {marketResult.manufacturer || '不明'}
+                  </div>
+                  <div style={{ marginBottom: '8px' }}>{marketResult.description || ''}</div>
+                  <div style={{ fontSize: '1.4em', color: '#b23a2e', fontWeight: 'bold', margin: '8px 0' }}>
+                    {marketResult.priceRangeLow?.toLocaleString()}円 〜 {marketResult.priceRangeHigh?.toLocaleString()}円
+                  </div>
+                  <div style={{ fontSize: '0.85em', color: '#706a5a' }}>{marketResult.note || ''}</div>
                 </div>
               )}
-              {smartError ? (
-                <p style={{ color: '#706a5a' }}>検索に失敗しました。</p>
-              ) : visibleSmartItems.length === 0 ? (
-                <p style={{ color: '#706a5a' }}>該当するサイトはありません。</p>
-              ) : (
-                visibleSmartItems.map((item, idx) => {
-                  const isRisky = item.trust === 'risky';
-                  const isFav = favoritedUrls.has(item.url);
-                  return (
-                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #ccc', borderRadius: '6px', marginBottom: '10px', borderLeft: isRisky ? '4px solid #b23a2e' : '1px solid #ccc' }}>
-                      <div>
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => {
-                            if (isRisky && !confirm('このサイトは信頼性が低い可能性があります。それでも開きますか？')) {
-                              e.preventDefault();
-                            }
-                          }}
-                          style={{ color: '#0066cc', textDecoration: 'none', fontWeight: 'bold' }}
-                        >
-                          {item.title}
-                        </a>
-                        <div style={{ marginTop: '4px' }}>
-                          <span style={{ fontSize: '0.75em', padding: '2px 8px', borderRadius: '3px', background: isRisky ? '#fbe4e2' : '#e3f0e3', color: isRisky ? '#b23a2e' : '#2d6a2d' }}>
-                            {trustLabels[item.trust] || item.trust}
-                          </span>
-                          {item.region === 'overseas' && (
-                            <span style={{ fontSize: '0.75em', padding: '2px 8px', borderRadius: '3px', marginLeft: '8px', background: '#e6ecf5', color: '#1a365d' }}>海外サイト</span>
-                          )}
-                        </div>
-                        {item.trustReason && <div style={{ fontSize: '0.8em', color: '#706a5a', marginTop: '4px' }}>判定理由: {item.trustReason}</div>}
-                        <div style={{ fontSize: '0.85em', color: '#706a5a', marginTop: '4px' }}>{item.snippet}</div>
-                      </div>
-                      <button
-                        onClick={() => handleFavorite(item.url, item.title)}
-                        disabled={isFav}
-                        style={{ background: 'none', border: 'none', fontSize: '1.5em', cursor: 'pointer', color: isFav ? '#e91e63' : '#ccc' }}
-                      >
-                        {isFav ? '♥' : '♡'}
-                      </button>
-                    </div>
-                  );
-                })
-              )}
             </div>
           )}
 
-          {activeTab === 'panelAuction' && (
-            <div style={{ paddingTop: '16px' }}>
-              {auctionKeys.length === 0 ? (
-                <p style={{ color: '#706a5a' }}>該当するサイトはありません。</p>
-              ) : (
-                auctionKeys.map((key) => {
-                  const siteName = siteNames[key] || key;
-                  const url = auctionUrls[key];
-                  const isFav = favoritedUrls.has(url);
-                  return (
-                    <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #ccc', borderRadius: '6px', marginBottom: '10px' }}>
-                      <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#0066cc', textDecoration: 'none', fontWeight: 'bold' }}>
-                        {siteName} で見る
-                      </a>
-                      <button
-                        onClick={() => handleFavorite(url, siteName)}
-                        disabled={isFav}
-                        style={{ background: 'none', border: 'none', fontSize: '1.5em', cursor: 'pointer', color: isFav ? '#e91e63' : '#ccc' }}
-                      >
-                        {isFav ? '♥' : '♡'}
-                      </button>
+          {loading && (
+            <div style={{ margin: '12px 0' }}>
+              <div style={{ color: '#706a5a' }}>検索中です、少々お待ちください…</div>
+              <WaitingMiniGameHub />
+            </div>
+          )}
+
+          {hasSearched && !loading && (
+            <div>
+              <p style={{ fontSize: '0.8em', color: '#706a5a', margin: '8px 0' }}>
+                {intentLabels[intent] || intentLabels.unknown}
+              </p>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0' }}>
+                <span style={{ fontSize: '0.85em', color: '#706a5a' }}>表示するサイト:</span>
+                <div style={{ display: 'inline-flex', border: '1px solid #333', borderRadius: '4px', overflow: 'hidden' }}>
+                  {(['all', 'domestic', 'overseas'] as const).map((scope) => (
+                    <button
+                      key={scope}
+                      type="button"
+                      onClick={() => setRegionFilter(scope)}
+                      style={{
+                        padding: '6px 18px',
+                        background: regionFilter === scope ? '#333' : 'transparent',
+                        color: regionFilter === scope ? '#fff' : '#333',
+                        border: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {scope === 'all' ? '国内外' : scope === 'domestic' ? '国内' : '国外'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', borderBottom: '2px solid #333', marginTop: '20px' }}>
+                <button
+                  onClick={() => setActiveTab('panelCurrent')}
+                  style={{ padding: '10px 20px', background: 'none', border: 'none', borderBottom: activeTab === 'panelCurrent' ? '3px solid #b23a2e' : '3px solid transparent', fontWeight: activeTab === 'panelCurrent' ? 'bold' : 'normal', cursor: 'pointer' }}
+                >
+                  現行販売
+                </button>
+                <button
+                  onClick={() => setActiveTab('panelAuction')}
+                  style={{ padding: '10px 20px', background: 'none', border: 'none', borderBottom: activeTab === 'panelAuction' ? '3px solid #b23a2e' : '3px solid transparent', fontWeight: activeTab === 'panelAuction' ? 'bold' : 'normal', cursor: 'pointer' }}
+                >
+                  過去の相場
+                </button>
+              </div>
+
+              {activeTab === 'panelCurrent' && (
+                <div style={{ paddingTop: '16px' }}>
+                  {overseasShown && (
+                    <div style={{ fontSize: '0.8em', color: '#8a6d1d', background: '#f7f0dc', padding: '8px 12px', marginBottom: '12px' }}>
+                      海外サイトは、アクセスすると日本版のサイトに自動で転送される場合があります。転送された場合は、ページ内の国・地域の設定から切り替えてください。
                     </div>
-                  );
-                })
+                  )}
+                  {smartError ? (
+                    <p style={{ color: '#706a5a' }}>検索に失敗しました。</p>
+                  ) : visibleSmartItems.length === 0 ? (
+                    <p style={{ color: '#706a5a' }}>該当するサイトはありません。</p>
+                  ) : (
+                    visibleSmartItems.map((item, idx) => {
+                      const isRisky = item.trust === 'risky';
+                      const isFav = favoritedUrls.has(item.url);
+                      return (
+                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #ccc', borderRadius: '6px', marginBottom: '10px', borderLeft: isRisky ? '4px solid #b23a2e' : '1px solid #ccc' }}>
+                          <div>
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => {
+                                if (isRisky && !confirm('このサイトは信頼性が低い可能性があります。それでも開きますか？')) {
+                                  e.preventDefault();
+                                }
+                              }}
+                              style={{ color: '#0066cc', textDecoration: 'none', fontWeight: 'bold' }}
+                            >
+                              {item.title}
+                            </a>
+                            <div style={{ marginTop: '4px' }}>
+                              <span style={{ fontSize: '0.75em', padding: '2px 8px', borderRadius: '3px', background: isRisky ? '#fbe4e2' : '#e3f0e3', color: isRisky ? '#b23a2e' : '#2d6a2d' }}>
+                                {trustLabels[item.trust] || item.trust}
+                              </span>
+                              {item.region === 'overseas' && (
+                                <span style={{ fontSize: '0.75em', padding: '2px 8px', borderRadius: '3px', marginLeft: '8px', background: '#e6ecf5', color: '#1a365d' }}>海外サイト</span>
+                              )}
+                            </div>
+                            {item.trustReason && <div style={{ fontSize: '0.8em', color: '#706a5a', marginTop: '4px' }}>判定理由: {item.trustReason}</div>}
+                            <div style={{ fontSize: '0.85em', color: '#706a5a', marginTop: '4px' }}>{item.snippet}</div>
+                          </div>
+                          <button
+                            onClick={() => handleFavorite(item.url, item.title)}
+                            disabled={isFav}
+                            style={{ background: 'none', border: 'none', fontSize: '1.5em', cursor: 'pointer', color: isFav ? '#e91e63' : '#ccc' }}
+                          >
+                            {isFav ? '♥' : '♡'}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'panelAuction' && (
+                <div style={{ paddingTop: '16px' }}>
+                  {auctionKeys.length === 0 ? (
+                    <p style={{ color: '#706a5a' }}>該当するサイトはありません。</p>
+                  ) : (
+                    auctionKeys.map((key) => {
+                      const siteName = siteNames[key] || key;
+                      const url = auctionUrls[key];
+                      const isFav = favoritedUrls.has(url);
+                      return (
+                        <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #ccc', borderRadius: '6px', marginBottom: '10px' }}>
+                          <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#0066cc', textDecoration: 'none', fontWeight: 'bold' }}>
+                            {siteName} で見る
+                          </a>
+                          <button
+                            onClick={() => handleFavorite(url, siteName)}
+                            disabled={isFav}
+                            style={{ background: 'none', border: 'none', fontSize: '1.5em', cursor: 'pointer', color: isFav ? '#e91e63' : '#ccc' }}
+                          >
+                            {isFav ? '♥' : '♡'}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               )}
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );
