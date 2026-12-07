@@ -30,11 +30,36 @@ interface MarketPriceResult {
 type MiniGameId = 'battle' | 'whack' | 'just' | 'sort' | 'flash';
 type DifficultyId = 'normal' | 'hard' | 'veryhard' | 'ex';
 
-const DIFFICULTY_META: { id: DifficultyId; label: string; color: string }[] = [
-  { id: 'normal', label: 'NORMAL', color: '#2d6a2d' },
-  { id: 'hard', label: 'HARD', color: '#1b2a4a' },
-  { id: 'veryhard', label: 'VERYHARD', color: '#b23a2e' },
-  { id: 'ex', label: 'EX (限界)', color: '#7b1fa2' }
+const DIFFICULTY_META: {
+  id: DifficultyId;
+  label: string;
+  activeClass: string;
+  idleClass: string;
+}[] = [
+  {
+    id: 'normal',
+    label: 'NORMAL',
+    activeClass: 'border-emerald-800 bg-emerald-800 text-white',
+    idleClass: 'border-emerald-800 bg-white text-emerald-800 hover:bg-emerald-50',
+  },
+  {
+    id: 'hard',
+    label: 'HARD',
+    activeClass: 'border-navy bg-navy text-paper',
+    idleClass: 'border-navy bg-white text-navy hover:bg-navy/5',
+  },
+  {
+    id: 'veryhard',
+    label: 'VERYHARD',
+    activeClass: 'border-stamp-red bg-stamp-red text-paper',
+    idleClass: 'border-stamp-red bg-white text-stamp-red hover:bg-stamp-red/5',
+  },
+  {
+    id: 'ex',
+    label: 'EX (限界)',
+    activeClass: 'border-purple-800 bg-purple-800 text-white',
+    idleClass: 'border-purple-800 bg-white text-purple-800 hover:bg-purple-50',
+  },
 ];
 
 const DIFFICULTY_ORDER: DifficultyId[] = ['normal', 'hard', 'veryhard', 'ex'];
@@ -326,65 +351,70 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>
+      <div className="mb-1.5 flex items-center justify-between">
+        <strong className="text-sm font-bold text-navy">
           数字ゲートバトル（撃破: {stage}/{cfg.clearKills}）
         </strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>自己ベスト: {best.toLocaleString()}</span>
+        <span className="text-xs text-ink/70">自己ベスト: {best.toLocaleString()}</span>
       </div>
 
       {!isGameOver && !isBattleTurn && (
-        <div style={{ marginBottom: '8px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75em', color: '#b23a2e', fontWeight: 'bold' }}>
+        <div className="mb-2">
+          <div className="flex justify-between text-xs font-bold text-stamp-red">
             <span>タイマー</span>
             <span>{(timeLeftMs / 1000).toFixed(2)} 秒</span>
           </div>
-          <div style={{ width: '100%', height: '8px', background: '#eee', borderRadius: '4px', overflow: 'hidden', marginTop: '2px' }}>
-            <div style={{ width: `${timeRatio}%`, height: '100%', background: timeRatio > 40 ? '#1b2a4a' : '#b23a2e' }} />
+          <div className="mt-0.5 h-2 w-full overflow-hidden rounded-full bg-paper">
+            <div
+              className={`h-full transition-all duration-75 ${timeRatio > 40 ? 'bg-navy' : 'bg-stamp-red'}`}
+              style={{ width: `${timeRatio}%` }}
+            />
           </div>
         </div>
       )}
 
-      <div style={{ textAlign: 'center', margin: '8px 0' }}>
-        <div style={{ fontSize: '0.8em', color: '#706a5a' }}>
+      <div className="my-2 text-center">
+        <div className="text-xs text-ink/70">
           次の敵: {currentEnemy.name}（必要戦力: {enemyPower.toLocaleString()}）
         </div>
-        <div style={{ fontSize: '1.8em', fontWeight: 'bold', color: '#1b2a4a', margin: '4px 0' }}>
+        <div className="my-1 text-3xl font-bold text-navy">
           自分の戦力: {value.toLocaleString()}
         </div>
-        <div style={{ fontSize: '0.83em', color: isGameOver ? '#b23a2e' : '#2d6a2d', fontWeight: 'bold' }}>
+        <div className={`text-xs font-bold ${isGameOver ? 'text-stamp-red' : 'text-emerald-800'}`}>
           {log}
         </div>
       </div>
 
       {isGameOver ? (
-        <div style={{ textAlign: 'center', marginTop: '10px' }}>
+        <div className="mt-2.5 text-center">
           <button
             type="button"
             onClick={resetGame}
-            style={{ padding: '10px 24px', fontSize: '0.95em', fontWeight: 'bold', background: '#b23a2e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+            className="cursor-pointer rounded-md border-0 bg-stamp-red px-6 py-2.5 text-sm font-bold text-paper transition hover:opacity-90"
           >
             リトライ
           </button>
         </div>
       ) : isBattleTurn ? (
-        <div style={{ textAlign: 'center', marginTop: '10px' }}>
+        <div className="mt-2.5 text-center">
           <button
             type="button"
             onClick={fightEnemy}
-            style={{ width: '100%', padding: '12px', fontSize: '1.05em', fontWeight: 'bold', background: value >= enemyPower ? '#b23a2e' : '#555', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer' }}
+            className={`w-full cursor-pointer rounded-md border-0 py-3 text-base font-bold text-paper transition ${
+              value >= enemyPower ? 'bg-stamp-red hover:opacity-90' : 'bg-neutral-600'
+            }`}
           >
             ⚔️ {currentEnemy.name}（{enemyPower.toLocaleString()}）と戦う！
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginTop: '10px' }}>
+        <div className="mt-2.5 grid grid-cols-4 gap-2">
           {gates.map((gate, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => chooseGate(gate)}
-              style={{ padding: '14px 6px', fontSize: '1.1em', fontWeight: 'bold', background: '#f8fafc', color: '#1b2a4a', border: '2px solid #1b2a4a', borderRadius: '6px', cursor: 'pointer' }}
+              className="cursor-pointer rounded-md border-2 border-navy bg-paper/60 px-1.5 py-3.5 text-lg font-bold text-navy transition hover:bg-navy hover:text-paper"
             >
               {gate.label}
             </button>
@@ -520,51 +550,46 @@ function ResellerWhackGame({ difficulty, onUnlockNext }: GameProps) {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>偽サイト・転売ヤー叩き</strong>
-        <span style={{ fontSize: '0.8em', fontWeight: 'bold', color: '#b23a2e' }}>
+      <div className="mb-1.5 flex items-center justify-between">
+        <strong className="text-sm font-bold text-navy">偽サイト・転売ヤー叩き</strong>
+        <span className="text-xs font-bold text-stamp-red">
           残り {timeLeft}秒 / {score}点（自己ベスト: {bestScore}点）
         </span>
       </div>
-      <div style={{ textAlign: 'center', fontSize: '0.8em', color: '#706a5a', marginBottom: '8px' }}>{statusMsg}</div>
+      <div className="mb-2 text-center text-xs text-ink/70">{statusMsg}</div>
 
       {isFinished ? (
-        <div style={{ textAlign: 'center', padding: '14px 0' }}>
-          <div style={{ fontSize: '1.25em', fontWeight: 'bold', color: '#1b2a4a', marginBottom: '10px' }}>
+        <div className="py-3.5 text-center">
+          <div className="mb-2.5 text-xl font-bold text-navy">
             最終スコア: {score} 点（目標: {cfg.clearScore}点）
           </div>
           <button
             type="button"
             onClick={restart}
-            style={{ padding: '8px 20px', background: '#1b2a4a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+            className="cursor-pointer rounded-md border-0 bg-navy px-5 py-2 text-sm font-bold text-paper transition hover:opacity-90"
           >
             もう一度叩く
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+        <div className="grid grid-cols-3 gap-2">
           {cells.map((cell, idx) => {
             const label =
               cell === 'reseller' ? '🤖 転売ヤー' : cell === 'fake' ? '⚠️ 偽サイト' : cell === 'trusted' ? '🛡️ 優良店' : '・';
-            const bg =
-              cell === 'reseller' ? '#fbe4e2' : cell === 'fake' ? '#fff3cd' : cell === 'trusted' ? '#e3f0e3' : '#f4f4f4';
-            const color =
-              cell === 'reseller' ? '#b23a2e' : cell === 'fake' ? '#8a6d1d' : cell === 'trusted' ? '#2d6a2d' : '#bbb';
+            const styleClass =
+              cell === 'reseller'
+                ? 'border-stamp-red/40 bg-stamp-red/10 text-stamp-red cursor-pointer'
+                : cell === 'fake'
+                ? 'border-amber-500/50 bg-amber-100/80 text-amber-900 cursor-pointer'
+                : cell === 'trusted'
+                ? 'border-emerald-700/40 bg-emerald-100 text-emerald-800 cursor-pointer'
+                : 'border-line bg-paper/50 text-ink/30 cursor-default';
             return (
               <button
                 key={idx}
                 type="button"
                 onClick={() => hitCell(idx)}
-                style={{
-                  height: '52px',
-                  fontSize: '0.9em',
-                  fontWeight: 'bold',
-                  background: bg,
-                  color,
-                  border: '1px solid #ccc',
-                  borderRadius: '6px',
-                  cursor: cell ? 'pointer' : 'default'
-                }}
+                className={`h-[52px] rounded-md border text-sm font-bold transition ${styleClass}`}
               >
                 {label}
               </button>
@@ -645,18 +670,22 @@ function JustStopGame({ difficulty, onUnlockNext }: GameProps) {
   const diffMs = Math.abs(elapsedMs - 1000);
 
   return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>ジャスト目押し（目標: 1.000 秒）</strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>
+    <div className="text-center">
+      <div className="mb-2 flex items-center justify-between">
+        <strong className="text-sm font-bold text-navy">ジャスト目押し（目標: 1.000 秒）</strong>
+        <span className="text-xs text-ink/70">
           自己ベスト: {bestDiff !== null ? `±${(bestDiff / 1000).toFixed(3)}秒` : '-'}
         </span>
       </div>
 
-      <div style={{ fontSize: '2.3em', fontWeight: 'bold', color: running ? '#1b2a4a' : diffMs <= cfg.clearToleranceMs ? '#2d6a2d' : '#b23a2e', margin: '8px 0' }}>
+      <div
+        className={`my-2 text-4xl font-bold ${
+          running ? 'text-navy' : diffMs <= cfg.clearToleranceMs ? 'text-emerald-800' : 'text-stamp-red'
+        }`}
+      >
         {running && elapsedMs > cfg.hideAfterMs ? '?.??? 秒' : `${currentSec} 秒`}
       </div>
-      <div style={{ fontSize: '0.8em', color: '#706a5a', marginBottom: '10px' }}>
+      <div className="mb-2.5 text-xs text-ink/70">
         {running
           ? `${(cfg.hideAfterMs / 1000).toFixed(2)}秒後に表示消失！誤差 ±${(cfg.clearToleranceMs / 1000).toFixed(3)}秒以内でクリア`
           : `結果誤差: ±${(diffMs / 1000).toFixed(3)}秒 / ${clearNotice}`}
@@ -665,17 +694,9 @@ function JustStopGame({ difficulty, onUnlockNext }: GameProps) {
       <button
         type="button"
         onClick={handleStopOrRetry}
-        style={{
-          width: '100%',
-          padding: '12px',
-          fontSize: '1.05em',
-          fontWeight: 'bold',
-          background: running ? '#b23a2e' : '#1b2a4a',
-          color: '#fff',
-          border: 'none',
-          borderRadius: '6px',
-          cursor: 'pointer'
-        }}
+        className={`w-full cursor-pointer rounded-md border-0 py-3 text-base font-bold text-paper transition hover:opacity-90 ${
+          running ? 'bg-stamp-red' : 'bg-navy'
+        }`}
       >
         {running ? 'ストップ！' : 'もう一回チャレンジ'}
       </button>
@@ -773,24 +794,27 @@ function FastSortingGame({ difficulty, onUnlockNext }: GameProps) {
   };
 
   return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>
+    <div className="text-center">
+      <div className="mb-1.5 flex items-center justify-between">
+        <strong className="text-sm font-bold text-navy">
           高速サイト仕分け（{combo}/{cfg.clearCombo}コンボ）
         </strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>自己ベスト: {maxCombo}</span>
+        <span className="text-xs text-ink/70">自己ベスト: {maxCombo}</span>
       </div>
 
       {!isGameOver && (
-        <div style={{ width: '100%', height: '6px', background: '#eee', borderRadius: '4px', overflow: 'hidden', marginBottom: '8px' }}>
-          <div style={{ width: `${(timeLeftMs / cfg.timeLimitMs) * 100}%`, height: '100%', background: '#b23a2e' }} />
+        <div className="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-paper">
+          <div
+            className="h-full bg-stamp-red transition-all duration-75"
+            style={{ width: `${(timeLeftMs / cfg.timeLimitMs) * 100}%` }}
+          />
         </div>
       )}
 
-      <div style={{ fontSize: '1.6em', fontWeight: 'bold', color: '#1b2a4a', margin: '10px 0' }}>
+      <div className="my-2.5 text-2xl font-bold text-navy">
         {current.name}
       </div>
-      <div style={{ fontSize: '0.8em', color: isGameOver ? '#b23a2e' : '#2d6a2d', fontWeight: 'bold', marginBottom: '10px' }}>
+      <div className={`mb-2.5 text-xs font-bold ${isGameOver ? 'text-stamp-red' : 'text-emerald-800'}`}>
         {msg}
       </div>
 
@@ -798,23 +822,23 @@ function FastSortingGame({ difficulty, onUnlockNext }: GameProps) {
         <button
           type="button"
           onClick={reset}
-          style={{ padding: '10px 24px', background: '#b23a2e', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+          className="cursor-pointer rounded-md border-0 bg-stamp-red px-6 py-2.5 text-sm font-bold text-paper transition hover:opacity-90"
         >
           リトライ
         </button>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={() => answer('domestic')}
-            style={{ padding: '12px', fontSize: '1.05em', fontWeight: 'bold', background: '#f8fafc', color: '#1b2a4a', border: '2px solid #1b2a4a', borderRadius: '6px', cursor: 'pointer' }}
+            className="cursor-pointer rounded-md border-2 border-navy bg-paper/60 py-3 text-base font-bold text-navy transition hover:bg-navy hover:text-paper"
           >
             🇯🇵 国内サイト
           </button>
           <button
             type="button"
             onClick={() => answer('overseas')}
-            style={{ padding: '12px', fontSize: '1.05em', fontWeight: 'bold', background: '#f8fafc', color: '#b23a2e', border: '2px solid #b23a2e', borderRadius: '6px', cursor: 'pointer' }}
+            className="cursor-pointer rounded-md border-2 border-stamp-red bg-paper/60 py-3 text-base font-bold text-stamp-red transition hover:bg-stamp-red hover:text-paper"
           >
             🌎 海外サイト
           </button>
@@ -905,32 +929,32 @@ function FlashMentalMathGame({ difficulty, onUnlockNext }: GameProps) {
   };
 
   return (
-    <div style={{ textAlign: 'center' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-        <strong style={{ color: '#1b2a4a', fontSize: '0.9em' }}>
+    <div className="text-center">
+      <div className="mb-2 flex items-center justify-between">
+        <strong className="text-sm font-bold text-navy">
           瞬間暗算フラッシュ（{(cfg.flashMs / 1000).toFixed(2)}秒記憶 / {cfg.clearStreak}連続でクリア）
         </strong>
-        <span style={{ fontSize: '0.8em', color: '#706a5a' }}>
+        <span className="text-xs text-ink/70">
           連続: {streak}（自己ベスト: {bestStreak}）
         </span>
       </div>
 
       {phase === 'flash' ? (
-        <div style={{ fontSize: '1.75em', fontWeight: 'bold', color: '#b23a2e', padding: '16px 0' }}>
+        <div className="py-4 text-3xl font-bold text-stamp-red">
           {nums.join('  +  ')}
         </div>
       ) : phase === 'answer' ? (
         <div>
-          <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '10px' }}>
+          <div className="mb-2.5 text-sm text-ink/70">
             さっきの{cfg.count}つの数字の合計は？
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+          <div className="grid grid-cols-4 gap-2">
             {options.map((opt, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => chooseAnswer(opt)}
-                style={{ padding: '12px 6px', fontSize: '1.1em', fontWeight: 'bold', background: '#f8fafc', color: '#1b2a4a', border: '2px solid #1b2a4a', borderRadius: '6px', cursor: 'pointer' }}
+                className="cursor-pointer rounded-md border-2 border-navy bg-paper/60 px-1.5 py-3 text-lg font-bold text-navy transition hover:bg-navy hover:text-paper"
               >
                 {opt}
               </button>
@@ -939,13 +963,19 @@ function FlashMentalMathGame({ difficulty, onUnlockNext }: GameProps) {
         </div>
       ) : (
         <div>
-          <div style={{ fontSize: '0.9em', fontWeight: 'bold', color: feedback.includes('正解！') || feedback.includes('クリア') || feedback.includes('制覇') ? '#2d6a2d' : '#b23a2e', margin: '10px 0' }}>
+          <div
+            className={`my-2.5 text-sm font-bold ${
+              feedback.includes('正解！') || feedback.includes('クリア') || feedback.includes('制覇')
+                ? 'text-emerald-800'
+                : 'text-stamp-red'
+            }`}
+          >
             {feedback}
           </div>
           <button
             type="button"
             onClick={() => startRound(cfg)}
-            style={{ padding: '8px 20px', background: '#1b2a4a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+            className="cursor-pointer rounded-md border-0 bg-navy px-5 py-2 text-sm font-bold text-paper transition hover:opacity-90"
           >
             次の問題へ
           </button>
@@ -1059,36 +1089,15 @@ function WaitingMiniGameHub() {
   const ruleInfo = GAME_RULES[selectedGame];
 
   return (
-    <div
-      style={{
-        marginTop: '14px',
-        padding: '14px',
-        background: '#ffffff',
-        color: '#1b1b1b',
-        border: '1px solid #1b2a4a',
-        borderRadius: '8px'
-      }}
-    >
+    <div className="mt-3.5 rounded-xl border border-navy/30 bg-white p-3.5 text-ink shadow-xs">
       {secretBanner && (
-        <div
-          style={{
-            background: '#f3e5f5',
-            color: '#6a1b9a',
-            border: '1px solid #8e24aa',
-            padding: '6px 10px',
-            borderRadius: '4px',
-            fontSize: '0.8em',
-            fontWeight: 'bold',
-            marginBottom: '10px',
-            textAlign: 'center'
-          }}
-        >
+        <div className="mb-2.5 rounded-md border border-purple-700 bg-purple-50 px-3 py-1.5 text-center text-xs font-bold text-purple-900">
           {secretBanner}
         </div>
       )}
 
       {/* ゲーム選択タブ */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', borderBottom: '1px solid #ddd', paddingBottom: '8px', marginBottom: '8px' }}>
+      <div className="mb-2 flex flex-wrap gap-1.5 border-b border-line pb-2">
         {GAME_TABS.map((tab) => {
           const active = selectedGame === tab.id;
           return (
@@ -1096,16 +1105,11 @@ function WaitingMiniGameHub() {
               key={tab.id}
               type="button"
               onClick={() => setSelectedGame(tab.id)}
-              style={{
-                padding: '5px 10px',
-                fontSize: '0.8em',
-                fontWeight: active ? 'bold' : 'normal',
-                background: active ? '#1b2a4a' : '#f4f4f4',
-                color: active ? '#ffffff' : '#1b1b1b',
-                border: '1px solid #1b2a4a',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
+              className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs transition ${
+                active
+                  ? 'border-navy bg-navy font-bold text-paper'
+                  : 'border-line bg-paper/60 text-ink hover:border-navy'
+              }`}
             >
               {tab.label}
             </button>
@@ -1114,9 +1118,9 @@ function WaitingMiniGameHub() {
       </div>
 
       {/* 難易度選択バー＋ルール確認ボタン */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '0.75em', color: '#706a5a', fontWeight: 'bold' }}>難易度:</span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-bold text-ink/70">難易度:</span>
           {DIFFICULTY_META.map((d) => {
             const isUnlocked = unlocked.includes(d.id);
             const isSelected = difficulty === d.id;
@@ -1132,16 +1136,13 @@ function WaitingMiniGameHub() {
                   }
                 }}
                 title={isUnlocked ? d.label : '前の難易度をクリアすると解放されます'}
-                style={{
-                  padding: '4px 10px',
-                  fontSize: '0.75em',
-                  fontWeight: 'bold',
-                  background: !isUnlocked ? '#eeeeee' : isSelected ? d.color : '#ffffff',
-                  color: !isUnlocked ? '#999999' : isSelected ? '#ffffff' : d.color,
-                  border: `1px solid ${!isUnlocked ? '#cccccc' : d.color}`,
-                  borderRadius: '4px',
-                  cursor: isUnlocked ? 'pointer' : 'not-allowed'
-                }}
+                className={`rounded-md border px-2.5 py-1 text-xs font-bold transition ${
+                  !isUnlocked
+                    ? 'cursor-not-allowed border-line bg-paper/80 text-ink/40'
+                    : isSelected
+                    ? `cursor-pointer ${d.activeClass}`
+                    : `cursor-pointer ${d.idleClass}`
+                }`}
               >
                 {isUnlocked ? d.label : `🔒 ${d.label}`}
               </button>
@@ -1153,16 +1154,7 @@ function WaitingMiniGameHub() {
           <button
             type="button"
             onClick={() => setIsRuleScreen(true)}
-            style={{
-              padding: '4px 10px',
-              fontSize: '0.75em',
-              fontWeight: 'bold',
-              background: '#fff8e1',
-              color: '#8a6d1d',
-              border: '1px solid #d4b45c',
-              borderRadius: '4px',
-              cursor: 'pointer'
-            }}
+            className="cursor-pointer rounded-md border border-amber-500/60 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
           >
             📖 ルール確認
           </button>
@@ -1171,44 +1163,25 @@ function WaitingMiniGameHub() {
 
       {/* マリオパーティ風 ルール説明画面 */}
       {isRuleScreen ? (
-        <div
-          style={{
-            background: '#fdfaf2',
-            border: '2px solid #1b2a4a',
-            borderRadius: '8px',
-            padding: '14px',
-            textAlign: 'center'
-          }}
-        >
-          <div style={{ fontSize: '0.75em', fontWeight: 'bold', color: '#b23a2e', marginBottom: '4px' }}>
+        <div className="rounded-xl border-2 border-navy bg-paper/60 p-3.5 text-center">
+          <div className="mb-1 text-[11px] font-bold tracking-wider text-stamp-red">
             MINIGAME GUIDE
           </div>
-          <div style={{ fontSize: '1.15em', fontWeight: 'bold', color: '#1b2a4a', marginBottom: '10px' }}>
+          <div className="mb-2.5 text-lg font-bold text-navy">
             {ruleInfo.title}
           </div>
 
-          <div
-            style={{
-              textAlign: 'left',
-              background: '#ffffff',
-              border: '1px solid #ddd',
-              borderRadius: '6px',
-              padding: '10px 12px',
-              fontSize: '0.84em',
-              lineHeight: 1.6,
-              marginBottom: '12px'
-            }}
-          >
+          <div className="mb-3 rounded-lg border border-line bg-white px-3 py-2.5 text-left text-xs leading-relaxed text-ink">
             <div>
-              <strong style={{ color: '#1b2a4a' }}>🎯 ルール：</strong>
+              <strong className="text-navy">🎯 ルール：</strong>
               {ruleInfo.rule}
             </div>
             <div>
-              <strong style={{ color: '#1b2a4a' }}>👆 操作：</strong>
+              <strong className="text-navy">👆 操作：</strong>
               {ruleInfo.control}
             </div>
             <div>
-              <strong style={{ color: '#2d6a2d' }}>🏆 クリア条件：</strong>
+              <strong className="text-emerald-800">🏆 クリア条件：</strong>
               {ruleInfo.getClearCondition(difficulty)}
             </div>
           </div>
@@ -1216,16 +1189,7 @@ function WaitingMiniGameHub() {
           <button
             type="button"
             onClick={handleStartGame}
-            style={{
-              padding: '10px 28px',
-              fontSize: '1em',
-              fontWeight: 'bold',
-              background: '#b23a2e',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer'
-            }}
+            className="cursor-pointer rounded-md border-0 bg-stamp-red px-7 py-2.5 text-sm font-bold text-paper transition hover:opacity-90"
           >
             ▶ スタート！
           </button>
@@ -1434,8 +1398,8 @@ export default function Dashboard() {
   const auctionKeys = Object.keys(auctionUrls).filter(key => matchesFilter(OVERSEAS_SITE_KEYS.includes(key)));
 
   return (
-    <div style={{ maxWidth: '900px', margin: '30px auto', padding: '20px', fontFamily: "'Noto Sans JP', sans-serif" }}>
-      <nav style={{ display: 'flex', justifyContent: 'flex-end', gap: '15px', marginBottom: '20px', borderBottom: '1px solid #ccc', paddingBottom: '10px' }}>
+    <div className="mx-auto my-6 max-w-[900px] px-4 py-3 text-ink">
+      <nav className="mb-5 flex flex-wrap items-center justify-end gap-3 border-b border-line pb-3 text-sm">
         <button
           type="button"
           onClick={() => {
@@ -1447,43 +1411,68 @@ export default function Dashboard() {
               setViewMode('game');
             }
           }}
-          style={{
-            background: viewMode === 'game' ? '#1b2a4a' : 'none',
-            color: viewMode === 'game' ? '#fff' : '#0066cc',
-            border: 'none',
-            padding: viewMode === 'game' ? '4px 10px' : '0',
-            borderRadius: '4px',
-            cursor: 'pointer',
-            fontWeight: viewMode === 'game' ? 'bold' : 'normal'
-          }}
+          className={`cursor-pointer rounded-md border-0 transition ${
+            viewMode === 'game'
+              ? 'bg-navy px-3 py-1 font-bold text-paper'
+              : 'bg-transparent px-0 py-0 font-medium text-navy underline underline-offset-4 hover:text-stamp-red'
+          }`}
         >
           {viewMode === 'game' ? '検索結果・画面へ戻る' : 'ミニゲーム'}
         </button>
-        <button onClick={() => navigate('/mypage')} style={{ background: 'none', border: 'none', color: '#0066cc', cursor: 'pointer' }}>マイページ</button>
-        <button onClick={() => navigate('/help')} style={{ background: 'none', border: 'none', color: '#0066cc', cursor: 'pointer' }}>ヘルプ</button>
-        <button onClick={handleLogout} style={{ background: '#f44336', color: 'white', border: 'none', padding: '5px 10px', borderRadius: '4px', cursor: 'pointer' }}>ログアウト</button>
+        <button
+          type="button"
+          onClick={() => navigate('/mypage')}
+          className="cursor-pointer border-0 bg-transparent p-0 font-medium text-navy underline underline-offset-4 transition hover:text-stamp-red"
+        >
+          マイページ
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate('/help')}
+          className="cursor-pointer border-0 bg-transparent p-0 font-medium text-navy underline underline-offset-4 transition hover:text-stamp-red"
+        >
+          ヘルプ
+        </button>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="cursor-pointer rounded-md border-0 bg-stamp-red px-3 py-1 text-xs font-bold text-paper transition hover:opacity-90"
+        >
+          ログアウト
+        </button>
       </nav>
 
-      <h1>{viewMode === 'game' ? 'ミニゲーム（検索しながらプレイ可能）' : '商品を探す'}</h1>
+      <h1 className="mb-3 border-b-2 border-navy pb-2 text-2xl font-bold text-navy">
+        {viewMode === 'game' ? 'ミニゲーム（検索しながらプレイ可能）' : '商品を探す'}
+      </h1>
       {exchangeRate && (
-        <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '16px' }}>
+        <div className="mb-4 text-xs text-ink/70">
           参考為替レート: 1ドル ≒ {exchangeRate}円 (送料・関税別)
         </div>
       )}
 
       {/* ゲーム中でも裏側で検索・相場調査を実行できるフォーム */}
-      <form onSubmit={handleSearch} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '20px' }}>
+      <form onSubmit={handleSearch} className="mb-5 flex flex-wrap gap-2.5">
         <input
           type="text"
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
           placeholder="例: ナイキの限定スニーカーが欲しい"
-          style={{ flex: '1', minWidth: '250px', padding: '10px', fontSize: '1em', border: '1px solid #ccc', borderRadius: '4px' }}
+          className="min-w-[240px] flex-1 rounded-md border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:border-navy focus:outline-none"
         />
-        <button type="submit" disabled={loading} style={{ padding: '10px 20px', background: '#333', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+        <button
+          type="submit"
+          disabled={loading}
+          className="cursor-pointer rounded-md border-0 bg-navy px-5 py-2.5 text-sm font-bold text-paper transition hover:opacity-90 disabled:opacity-50"
+        >
           {loading ? '検索中…' : '検索'}
         </button>
-        <button type="button" onClick={handleMarketCheck} disabled={marketLoading} style={{ padding: '10px 20px', background: '#b23a2e', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+        <button
+          type="button"
+          onClick={handleMarketCheck}
+          disabled={marketLoading}
+          className="cursor-pointer rounded-md border-0 bg-stamp-red px-5 py-2.5 text-sm font-bold text-paper transition hover:opacity-90 disabled:opacity-50"
+        >
           {marketLoading ? '調査中…' : '相場'}
         </button>
         <button
@@ -1495,7 +1484,7 @@ export default function Dashboard() {
             setSearchDoneNotice(false);
             setMarketDoneNotice(false);
           }}
-          style={{ padding: '10px 20px', background: 'none', border: '1px solid #333', borderRadius: '4px', cursor: 'pointer' }}
+          className="cursor-pointer rounded-md border border-navy bg-white px-4 py-2.5 text-sm font-medium text-navy transition hover:bg-paper"
         >
           リセット
         </button>
@@ -1504,14 +1493,14 @@ export default function Dashboard() {
       {viewMode === 'game' ? (
         <div>
           {(loading || marketLoading) && (
-            <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '8px' }}>
+            <div className="mb-2 text-xs text-ink/70">
               {loading ? '裏側で商品を検索中です…（ゲームはそのまま続けられます）' : '裏側で相場を調査中です…（ゲームはそのまま続けられます）'}
             </div>
           )}
 
           {!loading && searchDoneNotice && hasSearched && (
-            <div style={{ background: '#e3f0e3', border: '1px solid #2d6a2d', padding: '10px 14px', borderRadius: '6px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-              <span style={{ color: '#2d6a2d', fontWeight: 'bold', fontSize: '0.9em' }}>
+            <div className="mb-3 flex items-center justify-between gap-2.5 rounded-lg border border-emerald-700 bg-emerald-50 px-3.5 py-2.5">
+              <span className="text-sm font-bold text-emerald-800">
                 検索が完了しました！
               </span>
               <button
@@ -1521,7 +1510,7 @@ export default function Dashboard() {
                   setMarketDoneNotice(false);
                   setViewMode('search');
                 }}
-                style={{ padding: '6px 14px', background: '#2d6a2d', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                className="cursor-pointer rounded-md border-0 bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
               >
                 検索結果を見る
               </button>
@@ -1529,8 +1518,8 @@ export default function Dashboard() {
           )}
 
           {!marketLoading && marketDoneNotice && marketResult && (
-            <div style={{ background: '#e3f0e3', border: '1px solid #2d6a2d', padding: '10px 14px', borderRadius: '6px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-              <span style={{ color: '#2d6a2d', fontWeight: 'bold', fontSize: '0.9em' }}>
+            <div className="mb-3 flex items-center justify-between gap-2.5 rounded-lg border border-emerald-700 bg-emerald-50 px-3.5 py-2.5">
+              <span className="text-sm font-bold text-emerald-800">
                 相場調査が完了しました！
               </span>
               <button
@@ -1540,7 +1529,7 @@ export default function Dashboard() {
                   setMarketDoneNotice(false);
                   setViewMode('search');
                 }}
-                style={{ padding: '6px 14px', background: '#2d6a2d', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                className="cursor-pointer rounded-md border-0 bg-emerald-800 px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
               >
                 相場結果を見る
               </button>
@@ -1552,59 +1541,59 @@ export default function Dashboard() {
       ) : (
         <>
           {marketLoading && (
-            <div style={{ margin: '12px 0' }}>
-              <div style={{ color: '#706a5a' }}>相場を調査中です、少々お待ちください…</div>
+            <div className="my-3">
+              <div className="text-sm text-ink/70">相場を調査中です、少々お待ちください…</div>
               <WaitingMiniGameHub />
             </div>
           )}
 
           {marketResult && (
-            <div style={{ border: '2px solid #333', background: '#fff', padding: '18px', marginBottom: '20px', borderRadius: '4px' }}>
+            <div className="mb-5 rounded-xl border-2 border-navy bg-white p-4 shadow-xs">
               {!marketResult.sufficient ? (
-                <div style={{ color: '#b23a2e' }}>{marketResult.message || marketResult.error}</div>
+                <div className="text-sm font-bold text-stamp-red">
+                  {marketResult.message || marketResult.error}
+                </div>
               ) : (
                 <div>
-                  <div style={{ fontSize: '0.85em', color: '#706a5a', marginBottom: '4px' }}>
+                  <div className="mb-1 text-xs text-ink/70">
                     発売時期: {marketResult.releaseDate || '不明'} / 発売元: {marketResult.manufacturer || '不明'}
                   </div>
-                  <div style={{ marginBottom: '8px' }}>{marketResult.description || ''}</div>
-                  <div style={{ fontSize: '1.4em', color: '#b23a2e', fontWeight: 'bold', margin: '8px 0' }}>
+                  <div className="mb-2 text-sm text-ink">{marketResult.description || ''}</div>
+                  <div className="my-2 text-2xl font-bold text-stamp-red">
                     {marketResult.priceRangeLow?.toLocaleString()}円 〜 {marketResult.priceRangeHigh?.toLocaleString()}円
                   </div>
-                  <div style={{ fontSize: '0.85em', color: '#706a5a' }}>{marketResult.note || ''}</div>
+                  <div className="text-xs text-ink/70">{marketResult.note || ''}</div>
                 </div>
               )}
             </div>
           )}
 
           {loading && (
-            <div style={{ margin: '12px 0' }}>
-              <div style={{ color: '#706a5a' }}>検索中です、少々お待ちください…</div>
+            <div className="my-3">
+              <div className="text-sm text-ink/70">検索中です、少々お待ちください…</div>
               <WaitingMiniGameHub />
             </div>
           )}
 
           {hasSearched && !loading && (
             <div>
-              <p style={{ fontSize: '0.8em', color: '#706a5a', margin: '8px 0' }}>
+              <p className="my-2 text-xs text-ink/70">
                 {intentLabels[intent] || intentLabels.unknown}
               </p>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '16px 0' }}>
-                <span style={{ fontSize: '0.85em', color: '#706a5a' }}>表示するサイト:</span>
-                <div style={{ display: 'inline-flex', border: '1px solid #333', borderRadius: '4px', overflow: 'hidden' }}>
+              <div className="my-4 flex flex-wrap items-center gap-2.5">
+                <span className="text-xs text-ink/70">表示するサイト:</span>
+                <div className="inline-flex overflow-hidden rounded-md border border-navy bg-white">
                   {(['all', 'domestic', 'overseas'] as const).map((scope) => (
                     <button
                       key={scope}
                       type="button"
                       onClick={() => setRegionFilter(scope)}
-                      style={{
-                        padding: '6px 18px',
-                        background: regionFilter === scope ? '#333' : 'transparent',
-                        color: regionFilter === scope ? '#fff' : '#333',
-                        border: 'none',
-                        cursor: 'pointer'
-                      }}
+                      className={`cursor-pointer border-0 px-4 py-1.5 text-xs font-medium transition ${
+                        regionFilter === scope
+                          ? 'bg-navy font-bold text-paper'
+                          : 'bg-transparent text-navy hover:bg-paper'
+                      }`}
                     >
                       {scope === 'all' ? '国内外' : scope === 'domestic' ? '国内' : '国外'}
                     </button>
@@ -1612,39 +1601,54 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', borderBottom: '2px solid #333', marginTop: '20px' }}>
+              <div className="mt-5 flex border-b-2 border-navy">
                 <button
+                  type="button"
                   onClick={() => setActiveTab('panelCurrent')}
-                  style={{ padding: '10px 20px', background: 'none', border: 'none', borderBottom: activeTab === 'panelCurrent' ? '3px solid #b23a2e' : '3px solid transparent', fontWeight: activeTab === 'panelCurrent' ? 'bold' : 'normal', cursor: 'pointer' }}
+                  className={`cursor-pointer border-0 border-b-4 bg-transparent px-5 py-2.5 text-sm transition ${
+                    activeTab === 'panelCurrent'
+                      ? 'border-stamp-red font-bold text-navy'
+                      : 'border-transparent text-ink/60 hover:text-navy'
+                  }`}
                 >
                   現行販売
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveTab('panelAuction')}
-                  style={{ padding: '10px 20px', background: 'none', border: 'none', borderBottom: activeTab === 'panelAuction' ? '3px solid #b23a2e' : '3px solid transparent', fontWeight: activeTab === 'panelAuction' ? 'bold' : 'normal', cursor: 'pointer' }}
+                  className={`cursor-pointer border-0 border-b-4 bg-transparent px-5 py-2.5 text-sm transition ${
+                    activeTab === 'panelAuction'
+                      ? 'border-stamp-red font-bold text-navy'
+                      : 'border-transparent text-ink/60 hover:text-navy'
+                  }`}
                 >
                   過去の相場
                 </button>
               </div>
 
               {activeTab === 'panelCurrent' && (
-                <div style={{ paddingTop: '16px' }}>
+                <div className="pt-4">
                   {overseasShown && (
-                    <div style={{ fontSize: '0.8em', color: '#8a6d1d', background: '#f7f0dc', padding: '8px 12px', marginBottom: '12px' }}>
+                    <div className="mb-3 rounded-md border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                       海外サイトは、アクセスすると日本版のサイトに自動で転送される場合があります。転送された場合は、ページ内の国・地域の設定から切り替えてください。
                     </div>
                   )}
                   {smartError ? (
-                    <p style={{ color: '#706a5a' }}>検索に失敗しました。</p>
+                    <p className="text-sm text-ink/70">検索に失敗しました。</p>
                   ) : visibleSmartItems.length === 0 ? (
-                    <p style={{ color: '#706a5a' }}>該当するサイトはありません。</p>
+                    <p className="text-sm text-ink/70">該当するサイトはありません。</p>
                   ) : (
                     visibleSmartItems.map((item, idx) => {
                       const isRisky = item.trust === 'risky';
                       const isFav = favoritedUrls.has(item.url);
                       return (
-                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #ccc', borderRadius: '6px', marginBottom: '10px', borderLeft: isRisky ? '4px solid #b23a2e' : '1px solid #ccc' }}>
-                          <div>
+                        <div
+                          key={idx}
+                          className={`mb-2.5 flex items-center justify-between gap-3 rounded-lg border bg-white p-3.5 shadow-xs transition hover:border-navy/50 ${
+                            isRisky ? 'border-line border-l-4 border-l-stamp-red' : 'border-line'
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
                             <a
                               href={item.url}
                               target="_blank"
@@ -1654,25 +1658,38 @@ export default function Dashboard() {
                                   e.preventDefault();
                                 }
                               }}
-                              style={{ color: '#0066cc', textDecoration: 'none', fontWeight: 'bold' }}
+                              className="text-sm font-bold text-navy no-underline hover:text-stamp-red hover:underline"
                             >
                               {item.title}
                             </a>
-                            <div style={{ marginTop: '4px' }}>
-                              <span style={{ fontSize: '0.75em', padding: '2px 8px', borderRadius: '3px', background: isRisky ? '#fbe4e2' : '#e3f0e3', color: isRisky ? '#b23a2e' : '#2d6a2d' }}>
+                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded-sm px-2 py-0.5 text-xs font-medium ${
+                                  isRisky
+                                    ? 'bg-stamp-red/10 font-bold text-stamp-red'
+                                    : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
                                 {trustLabels[item.trust] || item.trust}
                               </span>
                               {item.region === 'overseas' && (
-                                <span style={{ fontSize: '0.75em', padding: '2px 8px', borderRadius: '3px', marginLeft: '8px', background: '#e6ecf5', color: '#1a365d' }}>海外サイト</span>
+                                <span className="rounded-sm bg-navy/10 px-2 py-0.5 text-xs font-medium text-navy">
+                                  海外サイト
+                                </span>
                               )}
                             </div>
-                            {item.trustReason && <div style={{ fontSize: '0.8em', color: '#706a5a', marginTop: '4px' }}>判定理由: {item.trustReason}</div>}
-                            <div style={{ fontSize: '0.85em', color: '#706a5a', marginTop: '4px' }}>{item.snippet}</div>
+                            {item.trustReason && (
+                              <div className="mt-1 text-xs text-ink/70">判定理由: {item.trustReason}</div>
+                            )}
+                            <div className="mt-1 text-xs text-ink/80">{item.snippet}</div>
                           </div>
                           <button
+                            type="button"
                             onClick={() => handleFavorite(item.url, item.title)}
                             disabled={isFav}
-                            style={{ background: 'none', border: 'none', fontSize: '1.5em', cursor: 'pointer', color: isFav ? '#e91e63' : '#ccc' }}
+                            className={`cursor-pointer border-0 bg-transparent text-2xl leading-none transition ${
+                              isFav ? 'text-stamp-red' : 'text-line hover:text-stamp-red'
+                            }`}
                           >
                             {isFav ? '♥' : '♡'}
                           </button>
@@ -1684,23 +1701,34 @@ export default function Dashboard() {
               )}
 
               {activeTab === 'panelAuction' && (
-                <div style={{ paddingTop: '16px' }}>
+                <div className="pt-4">
                   {auctionKeys.length === 0 ? (
-                    <p style={{ color: '#706a5a' }}>該当するサイトはありません。</p>
+                    <p className="text-sm text-ink/70">該当するサイトはありません。</p>
                   ) : (
                     auctionKeys.map((key) => {
                       const siteName = siteNames[key] || key;
                       const url = auctionUrls[key];
                       const isFav = favoritedUrls.has(url);
                       return (
-                        <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', border: '1px solid #ccc', borderRadius: '6px', marginBottom: '10px' }}>
-                          <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#0066cc', textDecoration: 'none', fontWeight: 'bold' }}>
+                        <div
+                          key={key}
+                          className="mb-2.5 flex items-center justify-between gap-3 rounded-lg border border-line bg-white p-3.5 shadow-xs transition hover:border-navy/50"
+                        >
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm font-bold text-navy no-underline hover:text-stamp-red hover:underline"
+                          >
                             {siteName} で見る
                           </a>
                           <button
+                            type="button"
                             onClick={() => handleFavorite(url, siteName)}
                             disabled={isFav}
-                            style={{ background: 'none', border: 'none', fontSize: '1.5em', cursor: 'pointer', color: isFav ? '#e91e63' : '#ccc' }}
+                            className={`cursor-pointer border-0 bg-transparent text-2xl leading-none transition ${
+                              isFav ? 'text-stamp-red' : 'text-line hover:text-stamp-red'
+                            }`}
                           >
                             {isFav ? '♥' : '♡'}
                           </button>

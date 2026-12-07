@@ -7,44 +7,19 @@ import Help from './pages/Help';
 
 function LayoutWithAd() {
   return (
-    <div style={{ maxWidth: '900px', margin: '0 auto', paddingBottom: '24px' }}>
+    <div className="mx-auto max-w-[900px] px-4 pb-6 text-ink">
       <Outlet />
       <footer
         aria-label="広告エリア"
-        style={{
-          marginTop: '28px',
-          padding: '12px 16px',
-          backgroundColor: '#F7F3E9',
-          border: '1px dashed #1B2A4A',
-          borderRadius: '6px',
-          textAlign: 'center',
-          color: '#706a5a',
-          fontSize: '0.8em',
-        }}
+        className="mt-7 rounded-lg border border-dashed border-navy/50 bg-paper px-4 py-3.5 text-center text-xs text-ink/70 shadow-xs"
       >
-        <div
-          style={{
-            fontSize: '0.72em',
-            letterSpacing: '0.06em',
-            marginBottom: '6px',
-            color: '#1B2A4A',
-            fontWeight: 'bold',
-          }}
-        >
-          広告枠（PR）
+        <div className="mb-2 flex items-center justify-center gap-1.5 text-[11px] font-bold tracking-[0.08em] text-navy">
+          <span className="rounded-xs bg-stamp-red px-1.5 py-0.5 text-[10px] text-paper">
+            PR
+          </span>
+          <span>広告枠</span>
         </div>
-        <div
-          style={{
-            minHeight: '60px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: '#FFFFFF',
-            border: '1px solid #E5E0D5',
-            borderRadius: '4px',
-            padding: '8px',
-          }}
-        >
+        <div className="flex min-h-[60px] items-center justify-center rounded-md border border-line bg-white px-3 py-2 text-xs text-ink/70 transition-colors hover:border-navy/60">
           <span>バナー広告プレースホルダー（ここに広告タグ・バナーを配置）</span>
         </div>
       </footer>

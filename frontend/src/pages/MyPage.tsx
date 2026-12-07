@@ -36,11 +36,41 @@ const GAME_META: { id: MiniGameId; label: string; unit: string }[] = [
   { id: 'flash', label: '瞬間暗算', unit: '連続' }
 ];
 
-const DIFFICULTY_META: { id: DifficultyId; label: string; color: string }[] = [
-  { id: 'normal', label: 'NORMAL', color: '#2d6a2d' },
-  { id: 'hard', label: 'HARD', color: '#1b2a4a' },
-  { id: 'veryhard', label: 'VERYHARD', color: '#b23a2e' },
-  { id: 'ex', label: 'EX (限界)', color: '#7b1fa2' }
+const DIFFICULTY_META: {
+  id: DifficultyId;
+  label: string;
+  badgeClass: string;
+  activeBtnClass: string;
+  idleBtnClass: string;
+}[] = [
+  {
+    id: 'normal',
+    label: 'NORMAL',
+    badgeClass: 'bg-emerald-800 text-white',
+    activeBtnClass: 'border-emerald-800 bg-emerald-800 text-white',
+    idleBtnClass: 'border-emerald-800 bg-paper text-emerald-800 hover:bg-emerald-50',
+  },
+  {
+    id: 'hard',
+    label: 'HARD',
+    badgeClass: 'bg-navy text-paper',
+    activeBtnClass: 'border-navy bg-navy text-paper',
+    idleBtnClass: 'border-navy bg-paper text-navy hover:bg-navy/10',
+  },
+  {
+    id: 'veryhard',
+    label: 'VERYHARD',
+    badgeClass: 'bg-stamp-red text-paper',
+    activeBtnClass: 'border-stamp-red bg-stamp-red text-paper',
+    idleBtnClass: 'border-stamp-red bg-paper text-stamp-red hover:bg-stamp-red/10',
+  },
+  {
+    id: 'ex',
+    label: 'EX (限界)',
+    badgeClass: 'bg-purple-800 text-white',
+    activeBtnClass: 'border-purple-800 bg-purple-800 text-white',
+    idleBtnClass: 'border-purple-800 bg-paper text-purple-800 hover:bg-purple-50',
+  },
 ];
 
 function formatScoreValue(gameId: MiniGameId, score: number | undefined): string {
@@ -190,48 +220,43 @@ export default function MyPage() {
   const activeDiffMeta = DIFFICULTY_META.find((d) => d.id === selectedDifficulty) || DIFFICULTY_META[0];
 
   return (
-    <div style={{ maxWidth: '420px', margin: '30px auto', padding: '16px', fontFamily: 'sans-serif', background: '#F7F3E9', color: '#1B1B1B', borderRadius: '8px' }}>
-      <nav style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
+    <div className="mx-auto my-6 max-w-md rounded-xl border border-line bg-paper p-4 text-ink shadow-xs">
+      <nav className="mb-4 flex items-center justify-between border-b border-line pb-2.5 text-sm">
         <button
+          type="button"
           onClick={() => navigate('/dashboard')}
-          style={{ background: 'none', border: 'none', color: '#1B2A4A', cursor: 'pointer', padding: 0, fontSize: '0.9em', textDecoration: 'underline' }}
+          className="cursor-pointer border-0 bg-transparent p-0 font-medium text-navy underline underline-offset-4 transition hover:text-stamp-red"
         >
           « 検索画面に戻る
         </button>
         <button
+          type="button"
           onClick={handleLogout}
-          style={{ background: 'none', border: 'none', color: '#B23A2E', cursor: 'pointer', padding: 0, fontSize: '0.9em', textDecoration: 'underline', fontWeight: 'bold' }}
+          className="cursor-pointer border-0 bg-transparent p-0 font-bold text-stamp-red underline underline-offset-4 transition hover:opacity-80"
         >
           ログアウト
         </button>
       </nav>
 
-      <h1 style={{ fontSize: '1.2em', color: '#1B2A4A', marginBottom: '15px', borderBottom: '1px solid #1B2A4A', paddingBottom: '5px' }}>
+      <h1 className="mb-4 border-b-2 border-navy pb-1.5 text-xl font-bold text-navy">
         Item Journal - マイページ
       </h1>
 
       {/* 自分の自己ベスト記録帳 */}
-      <section style={{ marginBottom: '20px', background: '#fff', border: '1px solid #1B2A4A', borderRadius: '6px', padding: '12px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-          <h2 style={{ fontSize: '0.95em', color: '#1B2A4A', margin: 0 }}>
+      <section className="mb-5 rounded-xl border border-navy/30 bg-white p-3.5 shadow-xs">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="m-0 text-sm font-bold text-navy">
             自分の自己ベスト記録
           </h2>
           <span
-            style={{
-              fontSize: '0.72em',
-              fontWeight: 'bold',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              background: activeDiffMeta.color,
-              color: '#fff'
-            }}
+            className={`rounded-sm px-2 py-0.5 text-[11px] font-bold ${activeDiffMeta.badgeClass}`}
           >
             {activeDiffMeta.label}
           </span>
         </div>
 
         {/* 難易度切り替えタブ（自己ベスト・ランキング共通） */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '10px' }}>
+        <div className="mb-2.5 flex flex-wrap gap-1">
           {DIFFICULTY_META.map((d) => {
             const active = selectedDifficulty === d.id;
             return (
@@ -239,16 +264,9 @@ export default function MyPage() {
                 key={d.id}
                 type="button"
                 onClick={() => setSelectedDifficulty(d.id)}
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '0.73em',
-                  fontWeight: 'bold',
-                  background: active ? d.color : '#F7F3E9',
-                  color: active ? '#fff' : d.color,
-                  border: `1px solid ${d.color}`,
-                  borderRadius: '4px',
-                  cursor: 'pointer'
-                }}
+                className={`cursor-pointer rounded-md border px-2 py-1 text-xs font-bold transition ${
+                  active ? d.activeBtnClass : d.idleBtnClass
+                }`}
               >
                 {d.label}
               </button>
@@ -256,22 +274,14 @@ export default function MyPage() {
           })}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div className="flex flex-col gap-1.5">
           {GAME_META.map((g) => (
             <div
               key={g.id}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '6px 8px',
-                background: '#F7F3E9',
-                borderRadius: '4px',
-                fontSize: '0.82em'
-              }}
+              className="flex items-center justify-between rounded-md border border-line/60 bg-paper/70 px-2.5 py-1.5 text-xs"
             >
-              <span style={{ fontWeight: 'bold', color: '#1B2A4A' }}>{g.label}</span>
-              <span style={{ fontWeight: 'bold', color: '#B23A2E' }}>
+              <span className="font-bold text-navy">{g.label}</span>
+              <span className="font-bold text-stamp-red">
                 {formatScoreValue(g.id, localBestMap[g.id]?.[selectedDifficulty])}
               </span>
             </div>
@@ -280,12 +290,12 @@ export default function MyPage() {
       </section>
 
       {/* 全ユーザーランキング */}
-      <section style={{ marginBottom: '20px', background: '#fff', border: '1px solid #1B2A4A', borderRadius: '6px', padding: '12px' }}>
-        <h2 style={{ fontSize: '0.95em', color: '#1B2A4A', margin: '0 0 8px 0' }}>
+      <section className="mb-5 rounded-xl border border-navy/30 bg-white p-3.5 shadow-xs">
+        <h2 className="m-0 mb-2 text-sm font-bold text-navy">
           全ユーザーランキング（TOP5 / {activeDiffMeta.label}）
         </h2>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginBottom: '10px' }}>
+        <div className="mb-2.5 flex flex-wrap gap-1">
           {GAME_META.map((g) => {
             const active = selectedGame === g.id;
             return (
@@ -293,16 +303,11 @@ export default function MyPage() {
                 key={g.id}
                 type="button"
                 onClick={() => setSelectedGame(g.id)}
-                style={{
-                  padding: '4px 8px',
-                  fontSize: '0.75em',
-                  fontWeight: active ? 'bold' : 'normal',
-                  background: active ? '#1B2A4A' : '#F7F3E9',
-                  color: active ? '#fff' : '#1B2A4A',
-                  border: '1px solid #1B2A4A',
-                  borderRadius: '4px',
-                  cursor: 'pointer'
-                }}
+                className={`cursor-pointer rounded-md border px-2 py-1 text-xs transition ${
+                  active
+                    ? 'border-navy bg-navy font-bold text-paper'
+                    : 'border-navy bg-paper text-navy hover:bg-navy/10'
+                }`}
               >
                 {g.label}
               </button>
@@ -311,34 +316,33 @@ export default function MyPage() {
         </div>
 
         {rankingLoading ? (
-          <p style={{ fontSize: '0.8em', color: '#706a5a', margin: 0 }}>ランキングを読み込み中...</p>
+          <p className="m-0 text-xs text-ink/70">ランキングを読み込み中...</p>
         ) : ranking.length === 0 ? (
-          <p style={{ fontSize: '0.8em', color: '#706a5a', margin: 0 }}>
+          <p className="m-0 text-xs text-ink/70">
             {activeDiffMeta.label} の登録スコアはまだありません。
           </p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+          <div className="flex flex-col gap-1.5">
             {ranking.map((entry) => {
               const isMe = currentUserId !== null && entry.userId === currentUserId;
               return (
                 <div
                   key={`${entry.userId}-${entry.rank}`}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '6px 8px',
-                    fontSize: '0.82em',
-                    borderRadius: '4px',
-                    background: isMe ? '#fff3cd' : '#f9f9f9',
-                    border: isMe ? '1px solid #b23a2e' : '1px solid #e5e5e5'
-                  }}
+                  className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs ${
+                    isMe
+                      ? 'border-stamp-red bg-amber-100/80'
+                      : 'border-line/70 bg-paper/40'
+                  }`}
                 >
-                  <span>
-                    <strong>#{entry.rank}</strong> {entry.displayName}
-                    {isMe && <span style={{ marginLeft: '6px', fontSize: '0.75em', color: '#B23A2E', fontWeight: 'bold' }}>(自分)</span>}
+                  <span className="text-ink">
+                    <strong className="text-navy">#{entry.rank}</strong> {entry.displayName}
+                    {isMe && (
+                      <span className="ml-1.5 text-[11px] font-bold text-stamp-red">
+                        (自分)
+                      </span>
+                    )}
                   </span>
-                  <span style={{ fontWeight: 'bold', color: '#1B2A4A' }}>
+                  <span className="font-bold text-navy">
                     {formatScoreValue(selectedGame, entry.score)}
                   </span>
                 </div>
@@ -349,39 +353,37 @@ export default function MyPage() {
       </section>
 
       {/* お気に入り一覧 */}
-      <h2 style={{ fontSize: '0.95em', color: '#1B2A4A', marginBottom: '8px' }}>お気に入り一覧</h2>
+      <h2 className="mb-2 text-sm font-bold text-navy">お気に入り一覧</h2>
 
-      {loading && <p style={{ fontSize: '0.85em', color: '#706a5a' }}>読み込み中...</p>}
+      {loading && <p className="text-xs text-ink/70">読み込み中...</p>}
 
       {!loading && favorites.length === 0 && (
-        <p style={{ fontSize: '0.85em', color: '#706a5a' }}>まだお気に入りがありません。</p>
+        <p className="text-xs text-ink/70">まだお気に入りがありません。</p>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div className="flex flex-col gap-2">
         {favorites.map((fav) => (
           <div
             key={fav.id}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              border: '1px dashed #1B2A4A',
-              background: '#fff',
-              padding: '8px 10px',
-              fontSize: '0.85em'
-            }}
+            className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-navy/60 bg-white px-3 py-2 text-xs shadow-2xs transition hover:border-navy"
           >
-            <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', paddingRight: '8px' }}>
-              <a href={fav.url} target="_blank" rel="noopener noreferrer" style={{ color: '#1B2A4A', textDecoration: 'none', fontWeight: 'bold', wordBreak: 'break-all' }}>
+            <div className="flex min-w-0 flex-1 flex-col pr-2">
+              <a
+                href={fav.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="break-all font-bold text-navy no-underline hover:text-stamp-red hover:underline"
+              >
                 {fav.site_name || fav.url}
               </a>
-              <span style={{ fontSize: '0.8em', color: '#706a5a', marginTop: '2px' }}>
+              <span className="mt-0.5 text-[11px] text-ink/70">
                 検索キーワード: {fav.keyword}
               </span>
             </div>
             <button
+              type="button"
               onClick={() => handleDelete(fav.id)}
-              style={{ background: 'none', border: 'none', color: '#B23A2E', fontSize: '1.1em', cursor: 'pointer', flex: 'none', padding: '4px' }}
+              className="shrink-0 cursor-pointer border-0 bg-transparent p-1 text-base leading-none text-stamp-red transition hover:opacity-75"
             >
               ☓
             </button>
