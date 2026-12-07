@@ -1,3 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #1B2A4A;
+  --color-paper: #F7F3E9;
+  --color-stamp-red: #B23A2E;
+  --color-ink: #1B1B1B;
+  --color-line: #C9BFA8;
+}
+
 /* ==========================================
    Item Journal 共通スタイル
    コンセプト: 税関申告書・郵便荷物タグ
