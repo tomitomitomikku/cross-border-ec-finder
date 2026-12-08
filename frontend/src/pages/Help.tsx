@@ -31,27 +31,27 @@ export default function Help() {
         <ul className="m-0 list-disc space-y-1 pl-5 text-sm">
           <li>
             <a href="#payment" className="text-navy no-underline hover:text-stamp-red hover:underline">
-              決済方法について
+              1. 決済方法について
             </a>
           </li>
           <li>
             <a href="#tax" className="text-navy no-underline hover:text-stamp-red hover:underline">
-              関税・消費税の仕組み
+              2. 関税・消費税の仕組み
             </a>
           </li>
           <li>
             <a href="#scam" className="text-navy no-underline hover:text-stamp-red hover:underline">
-              怪しいサイトの見分け方
+              3. 怪しいサイトの見分け方
             </a>
           </li>
           <li>
             <a href="#glossary" className="text-navy no-underline hover:text-stamp-red hover:underline">
-              よく使う英単語辞典
+              4. よく使う英単語辞典
             </a>
           </li>
           <li>
             <a href="#forwarding" className="text-navy no-underline hover:text-stamp-red hover:underline">
-              転送サービスについて
+              5. 転送サービスについて
             </a>
           </li>
         </ul>
@@ -93,11 +93,18 @@ export default function Help() {
         <h2 className="mt-0 border-b-2 border-navy pb-1.5 text-base font-bold text-navy">
           2. 関税・消費税の仕組み
         </h2>
-        <p className="m-0 text-sm text-ink">
-          海外から商品を輸入する場合、商品の価格や種類によって関税・消費税がかかることがあります。
-          金額はサイト購入時の価格には含まれておらず、荷物が日本に届く際に別途請求されるケースが多いので、
-          「思ったより高くついた」とならないよう、事前に大まかな仕組みを知っておくと安心です。
+        <p className="m-0 mb-2.5 text-sm text-ink">
+          海外から商品を個人輸入する場合、商品の価格や種類によって関税・消費税がかかることがあります。
+          金額はサイト購入時の価格には含まれておらず、荷物が日本に届く際に配達員への現金払いや事前オンライン決済で別途請求されるケースが多いため、事前に目安を知っておくと安心です。
         </p>
+        <ul className="m-0 list-disc space-y-1 pl-5 text-sm text-ink">
+          <li>
+            <strong>16,666円以下（原則免税）：</strong>個人使用目的の輸入で、商品代金（または商品代金×0.6＋送料）の課税価格が1万円以下（小売価格ベースで約16,666円以下）の場合、原則として関税・消費税は免除されます。
+          </li>
+          <li>
+            <strong>例外品目に注意：</strong>革製品（バッグ・靴・財布など）やニット製品などは、16,666円以下であっても関税がかかる場合があります。
+          </li>
+        </ul>
       </section>
 
       <section id="scam" className="mb-6 rounded-xl border border-line bg-white p-4 shadow-2xs">
@@ -143,6 +150,55 @@ export default function Help() {
             <tr>
               <td className="border border-line px-2.5 py-2 font-bold text-navy">Shipping</td>
               <td className="border border-line px-2.5 py-2">配送・送料</td>
+            </tr>
+            <tr>
+              <td className="border border-line px-2.5 py-2 font-bold text-navy">In Stock / Out of Stock</td>
+              <td className="border border-line px-2.5 py-2">在庫あり / 在庫切れ</td>
+            </tr>
+            <tr>
+              <td className="border border-line px-2.5 py-2 font-bold text-navy">Pre-owned / Used</td>
+              <td className="border border-line px-2.5 py-2">中古品（状態説明欄の Condition もあわせて確認）</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="forwarding" className="mb-2 rounded-xl border border-line bg-white p-4 shadow-2xs">
+        <h2 className="mt-0 border-b-2 border-navy pb-1.5 text-base font-bold text-navy">
+          5. 転送サービスについて
+        </h2>
+        <p className="m-0 mb-2.5 text-sm text-ink">
+          海外のECサイトや出品者によっては、「日本への直接配送（International Shipping）に対応していない」ケースがあります。その際に役立つのが<strong>海外転送サービス（パッケージフォワーディング）</strong>です。
+        </p>
+
+        <div className="mb-3 rounded-lg border border-navy/20 bg-paper/60 p-3 text-xs sm:text-sm">
+          <p className="m-0 mb-1.5 font-bold text-navy">利用の基本ステップ</p>
+          <ol className="m-0 list-decimal space-y-1 pl-5 text-ink">
+            <li>転送サービスに無料登録し、現地（アメリカ・イギリス・中国など）の専用倉庫住所を取得する</li>
+            <li>海外ECサイトの配送先（Shipping Address）にその現地倉庫住所を入力して購入する</li>
+            <li>倉庫に荷物が届いたら、転送サービスのマイページから日本への国際発送手続き（送料決済）を行う</li>
+          </ol>
+        </div>
+
+        <table className="mt-2.5 w-full border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr className="bg-navy text-paper">
+              <th className="border border-line px-2.5 py-2 text-left font-medium">ポイント</th>
+              <th className="border border-line px-2.5 py-2 text-left font-medium">内容・注意点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="border border-line px-2.5 py-2 font-bold text-navy">同梱発送（まとめ梱包）</td>
+              <td className="border border-line px-2.5 py-2">複数のショップで買った商品を1つの箱にまとめて日本へ送れるため、個別発送より国際送料を抑えやすい</td>
+            </tr>
+            <tr>
+              <td className="border border-line px-2.5 py-2 font-bold text-navy">禁制品の確認</td>
+              <td className="border border-line px-2.5 py-2">リチウムイオン電池単体、スプレー缶、香水・アルコール類など航空便で送れない品目があるため事前確認が必要</td>
+            </tr>
+            <tr>
+              <td className="border border-line px-2.5 py-2 font-bold text-navy">転送手数料・保管期限</td>
+              <td className="border border-line px-2.5 py-2">国際送料のほかに梱包手数料や無料保管期間（例：30日間）が設定されているため、各社の料金表を確認する</td>
             </tr>
           </tbody>
         </table>
