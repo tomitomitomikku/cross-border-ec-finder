@@ -1208,6 +1208,80 @@ function WaitingMiniGameHub() {
 }
 
 // ==========================================
+// AdSense審査対策：トップ解説セクション
+// ==========================================
+function EditorialGuideSection() {
+  const navigate = useNavigate();
+
+  return (
+    <section
+      aria-label="越境EC比較ガイド"
+      className="mt-7 space-y-4 rounded-xl border border-line bg-paper p-5 shadow-2xs"
+    >
+      <div className="border-b-2 border-navy pb-2">
+        <h2 className="m-0 text-lg font-bold text-navy">
+          Item Journal とは — 国内外ECの比較と個人輸入ガイド
+        </h2>
+        <p className="m-0 mt-1 text-xs leading-relaxed text-ink/75">
+          国内のフリマ・通販サイトと海外EC・オークションの情報をまとめて探し、相場感や販売元の信頼性を確認しながら買い物をするための比較ツールです。
+        </p>
+      </div>
+
+      <div className="grid gap-3.5 md:grid-cols-3">
+        <article className="rounded-lg border border-line bg-white p-3.5">
+          <h3 className="m-0 mb-1.5 text-sm font-bold text-navy">
+            1. 検索と「相場」ボタンの使い分け
+          </h3>
+          <p className="m-0 text-xs leading-relaxed text-ink/85">
+            欲しい商品名や型番を入力して「検索」を押すと、現行販売の候補や過去の取引情報を確認できます。「相場」ボタンでは発売時期・発売元・参考価格帯の目安を素早く把握できるため、高値掴みや割高な出品の見極めに役立ちます。
+          </p>
+        </article>
+
+        <article className="rounded-lg border border-line bg-white p-3.5">
+          <h3 className="m-0 mb-1.5 text-sm font-bold text-navy">
+            2. 海外EC利用時の送料・関税チェック
+          </h3>
+          <p className="m-0 text-xs leading-relaxed text-ink/85">
+            海外サイトから商品を取り寄せる際は、商品価格に加えて国際送料・為替レート・関税や消費税が別途かかる場合があります。日本直送に対応していないショップでは転送サービスの利用や禁制品の事前確認も重要です。
+          </p>
+        </article>
+
+        <article className="rounded-lg border border-line bg-white p-3.5">
+          <h3 className="m-0 mb-1.5 text-sm font-bold text-navy">
+            3. 怪しいショップを避けるポイント
+          </h3>
+          <p className="m-0 text-xs leading-relaxed text-ink/85">
+            相場より極端に安い価格設定、不自然な日本語表記、会社情報や問い合わせ先の不備、極端な決済手段の制限などが見られるサイトには注意が必要です。購入前には必ず販売元のURLや決済方法を落ち着いて確認しましょう。
+          </p>
+        </article>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy/20 bg-white px-4 py-2.5 text-xs">
+        <span className="text-ink/80">
+          関税の目安やよく使う英語表現・転送サービスの手順はヘルプページでもまとめています。
+        </span>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => navigate('/help')}
+            className="cursor-pointer border-0 bg-transparent p-0 font-bold text-navy underline hover:text-stamp-red"
+          >
+            ヘルプ・使い方を見る
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/privacy')}
+            className="cursor-pointer border-0 bg-transparent p-0 font-bold text-navy underline hover:text-stamp-red"
+          >
+            プライバシーポリシー・免責事項
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ==========================================
 // メイン Dashboard コンポーネント
 // ==========================================
 const siteNames: Record<string, string> = {
@@ -1740,6 +1814,8 @@ export default function Dashboard() {
               )}
             </div>
           )}
+
+          {!loading && !marketLoading && <EditorialGuideSection />}
         </>
       )}
     </div>
