@@ -54,6 +54,11 @@ export default function Help() {
               5. 転送サービスについて
             </a>
           </li>
+          <li>
+            <a href="#usage-faq" className="text-navy no-underline hover:text-stamp-red hover:underline">
+              6. Item Journal の使い方・Q&A
+            </a>
+          </li>
         </ul>
       </nav>
 
@@ -163,7 +168,7 @@ export default function Help() {
         </table>
       </section>
 
-      <section id="forwarding" className="mb-2 rounded-xl border border-line bg-white p-4 shadow-2xs">
+      <section id="forwarding" className="mb-6 rounded-xl border border-line bg-white p-4 shadow-2xs">
         <h2 className="mt-0 border-b-2 border-navy pb-1.5 text-base font-bold text-navy">
           5. 転送サービスについて
         </h2>
@@ -202,6 +207,26 @@ export default function Help() {
             </tr>
           </tbody>
         </table>
+      </section>
+
+      <section id="usage-faq" className="mb-2 rounded-xl border border-line bg-white p-4 shadow-2xs">
+        <h2 className="mt-0 border-b-2 border-navy pb-1.5 text-base font-bold text-navy">
+          6. Item Journal の使い方・Q&A
+        </h2>
+        <div className="space-y-3 text-xs sm:text-sm text-ink">
+          <div>
+            <p className="m-0 font-bold text-navy">Q. 「検索」と「相場」はどう使い分ければいいですか？</p>
+            <p className="m-0 mt-1 text-ink/85">
+              今すぐ買える出品や販売先を探したいときは「検索」、発売時期や発売元、参考価格帯の目安を確認したいときは「相場」を押してください。検索結果の「国内／国外」フィルターや「現行販売／過去の相場」タブを切り替えることで、国内外の比較がしやすくなります。
+            </p>
+          </div>
+          <div className="border-t border-line pt-2.5">
+            <p className="m-0 font-bold text-navy">Q. 表示される価格や信頼度ラベルは確定情報ですか？</p>
+            <p className="m-0 mt-1 text-ink/85">
+              為替レートや相場目安、サイトの信頼度表示は参考情報です。実際の販売価格・在庫状況・送料・関税はショップや時期によって変動するため、購入前に必ず各販売サイトの商品ページと利用規約をご確認ください。
+            </p>
+          </div>
+        </div>
       </section>
     </div>
   );

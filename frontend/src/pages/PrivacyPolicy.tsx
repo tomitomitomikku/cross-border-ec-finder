@@ -24,7 +24,7 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
             Item Journal - プライバシーポリシー・免責事項
           </h1>
           <p className="m-0 mt-1 text-xs text-ink/70">
-            最終更新日: 2026年12月8日 / 対象サイト: Item Journal (item-journal.com)
+            最終更新日: 2026年12月9日 / 対象サイト: Item Journal (item-journal.com)
           </p>
         </div>
         <div className="flex gap-2.5">
@@ -56,10 +56,10 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
 
       <section className="mb-6 rounded-xl border border-line bg-white p-4 shadow-2xs">
         <h2 className="mt-0 border-b-2 border-navy pb-1.5 text-base font-bold text-navy">
-          2. 広告の配信について（Google AdSense）
+          2. 広告の配信および Cookie の利用について（Google AdSense）
         </h2>
         <p className="m-0 mb-2.5 text-sm text-ink">
-          当サイトでは、第三者配信の広告サービス（Google AdSense）を利用しています。このような広告配信事業者は、ユーザーの興味に応じた商品やサービスの広告を表示するため、当サイトや他サイトへのアクセスに関する情報「Cookie（クッキー）」（氏名、住所、メールアドレス、電話番号は含まれません）を使用することがあります。
+          当サイトでは、第三者配信の広告サービス（Google AdSense）を利用しています。このような広告配信事業者は、ユーザーの興味に応じた商品やサービスの広告を表示するため、当サイトや他サイトへのアクセスに関する情報「Cookie（クッキー）」（氏名、住所、メールアドレス、電話番号は含まれません）を使用することがあります。また、ミニゲームのハイスコアや難易度解放状態などの設定保持のためにブラウザのローカルストレージ（localStorage）を利用する場合があります。
         </p>
         <p className="m-0 text-sm text-ink">
           Google AdSense に関して、このプロセスの詳細や情報が広告配信事業者に使用されないようにする方法については、
@@ -80,7 +80,7 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
           >
             マイ アド センター
           </a>
-          にアクセスすることで、パーソナライズ広告を無効にすることができます。
+          にアクセスすることで、パーソナライズ広告を無効にすることができます。ブラウザの設定から Cookie を無効にすることも可能ですが、一部機能が正常に動作しない場合があります。
         </p>
       </section>
 
@@ -106,10 +106,13 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
 
       <section className="mb-6 rounded-xl border border-line bg-white p-4 shadow-2xs">
         <h2 className="mt-0 border-b-2 border-navy pb-1.5 text-base font-bold text-navy">
-          4. 著作権・知的財産権について
+          4. 著作権・知的財産権・ポリシーの変更について
         </h2>
-        <p className="m-0 text-sm text-ink">
+        <p className="m-0 mb-2 text-sm text-ink">
           当サイトで掲載している文章や画像、システム構成などの著作権は運営者に帰属します。法的に認められる引用の範囲を超えて、無断で転載・複製することを禁止します。また、各ECサイトの名称・ロゴ・商品画像の権利はそれぞれの権利所有者に帰属します。
+        </p>
+        <p className="m-0 text-sm text-ink">
+          当サイトは、法令やサービス内容の変更に応じて、本ポリシーの内容を適宜見直し・改定することがあります。重要な変更がある場合は当サイト上でお知らせします。
         </p>
       </section>
 
