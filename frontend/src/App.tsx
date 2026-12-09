@@ -55,10 +55,8 @@ export default function App() {
             path="/dashboard"
             element={isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />}
           />
-          <Route
-            path="/"
-            element={isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />}
-          />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
     </BrowserRouter>

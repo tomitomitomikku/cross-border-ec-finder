@@ -1216,9 +1216,9 @@ function EditorialGuideSection() {
   return (
     <section
       aria-label="越境EC比較ガイド"
-      className="mt-7 space-y-4 rounded-xl border border-line bg-paper p-5 shadow-2xs"
+      className="mt-7 space-y-5 rounded-xl border border-line bg-paper p-5 shadow-2xs"
     >
-      <div className="border-b-2 border-navy pb-2">
+      <div className="border-b-2 border-navy pb-2.5">
         <h2 className="m-0 text-lg font-bold text-navy">
           Item Journal とは — 国内外ECの比較と個人輸入ガイド
         </h2>
@@ -1252,6 +1252,45 @@ function EditorialGuideSection() {
           </h3>
           <p className="m-0 text-xs leading-relaxed text-ink/85">
             相場より極端に安い価格設定、不自然な日本語表記、会社情報や問い合わせ先の不備、極端な決済手段の制限などが見られるサイトには注意が必要です。購入前には必ず販売元のURLや決済方法を落ち着いて確認しましょう。
+          </p>
+        </article>
+      </div>
+
+      {/* 読み物コンテンツ（AdSense審査向けの独自解説） */}
+      <div className="space-y-4 rounded-lg border border-line bg-white p-4 text-xs leading-relaxed text-ink/85">
+        <article>
+          <h3 className="m-0 mb-1.5 text-sm font-bold text-navy">
+            個人輸入で押さえたい関税・消費税と「16,666円」の目安
+          </h3>
+          <p className="m-0">
+            海外通販サイトや海外オークションで個人使用目的の商品を購入する際、商品代金そのものだけでなく、国際配送料・保険料・為替レート、さらに輸入時の関税や消費税・地方消費税が総額に影響します。日本の個人輸入では、課税価格（原則として海外小売価格の60%などに換算された金額）の合計が1万円以下（目安として商品価格16,666円以下）の場合、関税や消費税が免税になるケースが多いとされています（品目や酒類・革製品などの例外を除く）。
+          </p>
+          <p className="m-0 mt-1.5">
+            複数点まとめて注文すると免税枠を超えたり、配送業者ごとの通関手数料（数百円〜千円程度）が上乗せされたりすることがあります。購入前に「商品価格＋送料＋手数料＋税金」の合計金額を見積もり、国内の中古市場やフリマ相場と比較してから注文すると納得感のある買い物がしやすくなります。
+          </p>
+        </article>
+
+        <article className="border-t border-line pt-3.5">
+          <h3 className="m-0 mb-1.5 text-sm font-bold text-navy">
+            海外転送サービスを使うときの流れと注意点
+          </h3>
+          <p className="m-0">
+            海外ECサイトが日本への直接配送に対応していない場合や、送料が割高な場合には、海外倉庫を経由する転送サービスの利用が一般的です。基本の流れは、まず転送サービスに登録して現地の受取用住所と専用IDを取得し、海外ショップの配送先住所にその住所を指定して購入します。荷物が倉庫に到着したら、実寸や重量をもとに国際送料を支払い、日本国内の住所へ発送してもらう形になります。
+          </p>
+          <p className="m-0 mt-1.5">
+            リチウムイオン電池を含む機器、スプレー缶・可燃物、動植物由来の素材、ブランド品や著作権に関わるアイテムなどは、航空輸送の制限や輸入禁制品・規制対象に該当することがあります。利用前には各サービスや税関の案内で対象品目を確認し、梱包の補強オプションや補償の有無もあわせてチェックしておきましょう。
+          </p>
+        </article>
+
+        <article className="border-t border-line pt-3.5">
+          <h3 className="m-0 mb-1.5 text-sm font-bold text-navy">
+            越境EC・フリマ比較で失敗しないための確認ステップ
+          </h3>
+          <p className="m-0">
+            限定品や生産終了アイテムを探すときは、国内のフリマ・オークションと海外マーケットプレイスで価格差や在庫状況が大きく変わることがあります。まずは型番や正式名称で検索して基準となる相場をつかみ、出品者の評価件数や直近の取引実績、商品の状態説明（傷・付属品・動作確認の有無）を丁寧に確認することが大切です。
+          </p>
+          <p className="m-0 mt-1.5">
+            また、初めて利用する海外サイトや決済手段では、銀行振込のみを強く促す画面や極端に短い期限の割引表示に急かされないよう注意が必要です。Item Journal の検索結果や信頼度ラベルはあくまで参考情報の一つとして活用し、最終的な購入判断は公式ページや販売元の規約を確認したうえで行ってください。
           </p>
         </article>
       </div>
