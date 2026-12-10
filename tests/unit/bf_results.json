@@ -1,0 +1,500 @@
+[
+ {
+  "id": "BF-01",
+  "actual": "true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-02",
+  "actual": "true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-03",
+  "actual": "true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-04",
+  "actual": "true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-05",
+  "actual": "true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-06",
+  "actual": "false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-07",
+  "actual": "false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-08",
+  "actual": "false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-10",
+  "actual": "userId=1, exp-iat=604800",
+  "pass": true,
+  "note": "TOKEN:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImlhdCI6MTc5Njc4MDY4MCwiZXhwIjoxNzk3Mzg1NDgwfQ.yuhr-3UMad3MBo1wxixHGch06KVnVQpyCMV0QpVLc4Y"
+ },
+ {
+  "id": "BF-11",
+  "actual": "7",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-12",
+  "actual": "null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-13",
+  "actual": "null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-14",
+  "actual": "null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-15",
+  "actual": "5",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-16",
+  "actual": "5",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-17",
+  "actual": "null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-18",
+  "actual": "null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-20",
+  "actual": "\"1.2.3.4:a@b.com\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-21",
+  "actual": "\"1.2.3.4:\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-22",
+  "actual": "\"unknown:a@b.com\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-30",
+  "actual": "[\"domestic\",\"global\",\"overseas\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-31",
+  "actual": "[\"global\",\"global\",\"global\",\"global\",\"global\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-40",
+  "actual": "\"smart|global|abc\"",
+  "pass": true,
+  "note": "仕様書の「／」は表の区切り記号を避けた表記と判断し、実際の区切り「|」で判定"
+ },
+ {
+  "id": "BF-41",
+  "actual": "\"market||abc\"",
+  "pass": true,
+  "note": "同上"
+ },
+ {
+  "id": "BF-42",
+  "actual": "null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-43",
+  "actual": "{\"a\":1}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-44",
+  "actual": "null、項目の削除=true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-45",
+  "actual": "{\"c\":3}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-46",
+  "actual": "null、保存件数=0",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-47",
+  "actual": "件数=200、k0の有無=false、k1の有無=true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-50",
+  "actual": "[\"auction\",\"auction\",\"auction\",\"auction\",\"auction\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-51",
+  "actual": "\"current\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-52",
+  "actual": "件数=6、mock=true、keyword=ノートPC",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-53",
+  "actual": "件数=3、region=[\"domestic\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-54",
+  "actual": "件数=3、region=[\"overseas\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-55",
+  "actual": "trust=[\"trusted\",\"unknown\",\"risky\"]、riskyのtrustAdjusted=true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-56",
+  "actual": "sufficient=true、3000〜8000、mock=true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-57",
+  "actual": "sufficient=true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-58",
+  "actual": "sufficient=false、message=キーワード不足、正式な商品名を入力してください",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-59",
+  "actual": "sufficient=false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-60",
+  "actual": "[\"yahooAuction\",\"ebaySold\",\"mercari\",\"amazon\",\"rakuten\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-61",
+  "actual": "[\"yahooAuction\",\"mercari\",\"amazon\",\"rakuten\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-62",
+  "actual": "[\"ebaySold\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-63",
+  "actual": "https://www.ebay.com/sch/i.html?_nkw=iPhone&LH_Sold=1&LH_Complete=1",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-64",
+  "actual": "https://auctions.yahoo.co.jp/search/search?p=A%26B%20%E6%97%A5%E6%9C%AC%E8%AA%9E",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-65",
+  "actual": "[\"yahooAuction\",\"ebaySold\",\"mercari\",\"amazon\",\"rakuten\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-70",
+  "actual": "\"www.example.com\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-71",
+  "actual": "[null,null,null]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-72",
+  "actual": "\"example.com\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-73",
+  "actual": "[\"example.com\",\"example.com\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-74",
+  "actual": "[\"example.co.jp\",\"example.jp\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-75",
+  "actual": "\"example.co.uk\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-76",
+  "actual": "\"localhost\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-77",
+  "actual": "{\"evidence\":[],\"strong\":false,\"weak\":0,\"ageDays\":null}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-78",
+  "actual": "[{\"evidence\":[],\"strong\":false,\"weak\":0,\"ageDays\":null},{\"evidence\":[],\"strong\":false,\"weak\":0,\"ageDays\":null}]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-79",
+  "actual": "{\"evidence\":[\"暗号化されていない接続(http)\"],\"strong\":false,\"weak\":1,\"ageDays\":null}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-80",
+  "actual": "{\"evidence\":[\"詐欺サイトで使われる傾向のあるドメイン種別(.xyz)\"],\"strong\":false,\"weak\":1,\"ageDays\":null}",
+  "pass": true,
+  "note": "備考の11種すべて weak=1: true"
+ },
+ {
+  "id": "BF-81",
+  "actual": "{\"evidence\":[\"ドメイン名にハイフンが多い\"],\"strong\":false,\"weak\":1,\"ageDays\":null}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-82",
+  "actual": "{\"evidence\":[],\"strong\":false,\"weak\":0,\"ageDays\":null}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-83",
+  "actual": "{\"evidence\":[\"暗号化されていない接続(http)\",\"詐欺サイトで使われる傾向のあるドメイン種別(.xyz)\",\"ドメイン名にハイフンが多い\"],\"strong\":false,\"weak\":3,\"ageDays\":null}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-84",
+  "actual": "{\"evidence\":[\"ドメイン(example.com)の登録から30日と新しい\"],\"strong\":true,\"weak\":0,\"ageDays\":30}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-85",
+  "actual": "{\"evidence\":[\"ドメイン(example.com)の登録から89日と新しい\"],\"strong\":true,\"weak\":0,\"ageDays\":89}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-86",
+  "actual": "{\"evidence\":[\"ドメイン(example.com)の登録から1年未満(90日)\"],\"strong\":false,\"weak\":1,\"ageDays\":90}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-87",
+  "actual": "{\"evidence\":[\"ドメイン(example.com)の登録から1年未満(364日)\"],\"strong\":false,\"weak\":1,\"ageDays\":364}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-88",
+  "actual": "{\"evidence\":[],\"strong\":false,\"weak\":0,\"ageDays\":365}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-89",
+  "actual": "{\"url\":\"https://example.com\",\"trust\":\"risky\",\"trustEvidence\":[\"ドメイン(example.com)の登録から30日と新しい\"],\"trustAdjusted\":true}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-90",
+  "actual": "{\"url\":\"http://example.xyz\",\"trust\":\"risky\",\"trustEvidence\":[\"暗号化されていない接続(http)\",\"詐欺サイトで使われる傾向のあるドメイン種別(.xyz)\"],\"trustAdjusted\":true}",
+  "pass": true,
+  "note": "weak=2 は http＋.xyz で作成"
+ },
+ {
+  "id": "BF-91",
+  "actual": "{\"url\":\"http://example.com\",\"trust\":\"trusted\",\"trustEvidence\":[\"暗号化されていない接続(http)\"],\"trustAdjusted\":false}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-92",
+  "actual": "{\"url\":\"https://example.com\",\"trust\":\"risky\",\"trustEvidence\":[\"ドメイン(example.com)の登録から30日と新しい\"],\"trustAdjusted\":false}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-93",
+  "actual": "URLなし→{\"title\":\"no url\",\"trust\":\"unknown\",\"trustEvidence\":[],\"trustAdjusted\":false}、[]→[]",
+  "pass": true,
+  "note": "参考（仕様外）: 配列に null 要素があると例外（Cannot read properties of null (reading 'trust')）。Claude応答が不正なときに500になりうる"
+ },
+ {
+  "id": "BF-94",
+  "actual": "{\"url\":\"https://example.com\",\"trust\":\"trusted\",\"title\":\"T\",\"snippet\":\"S\",\"region\":\"domestic\",\"trustEvidence\":[],\"trustAdjusted\":false}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-95",
+  "actual": "ageDays=400、RDAP問い合わせ回数 1回目後=1・2回目後=1、キャッシュ=400",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-96",
+  "actual": "ageDays=null、キャッシュ有無=false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-97",
+  "actual": "ageDays=null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-98",
+  "actual": "ageDays=null、applyObjectiveIndicatorsも完了(trusted)",
+  "pass": true,
+  "note": "fetch が例外を投げる形で通信不可を再現"
+ },
+ {
+  "id": "BF-99",
+  "actual": "ageDays=null、RDAP問い合わせ=0回",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-100",
+  "actual": "[true,true]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-101",
+  "actual": "true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-102",
+  "actual": "false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-103",
+  "actual": "false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-104",
+  "actual": "true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-105",
+  "actual": "[false,false]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "BF-106",
+  "actual": "[true,true]",
+  "pass": true,
+  "note": ""
+ }
+]

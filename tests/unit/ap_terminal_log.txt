@@ -1,0 +1,41 @@
+== 実行環境
+date: 2026-12-09 12:03:28
+node: v22.23.5 / psql (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) / Linux 7.0.0-44-generic
+
+== AP-50 / AP-56 password_hash
+a@example.com | $2b$10$ | f
+b@example.com | $2b$10$ | f
+a と b のハッシュが異なる: t
+
+== AP-151 CORS 許可オリジン
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: http://localhost:5173
+Access-Control-Allow-Credentials: true
+
+== AP-152 CORS 許可外オリジン
+HTTP/1.1 500 Internal Server Error
+（Access-Control-Allow-Origin の行がなければ付いていない）
+
+== AP-154 Cookie の属性（NODE_ENV 未設定）
+Set-Cookie: connect.sid=(値は省略); Path=/; Expires=Wed, 16 Dec 2026 03:03:29 GMT; HttpOnly; SameSite=Lax
+
+== AP-84 期限切れトークン
+{"error":"未ログインです"} HTTP401
+
+== AP-72 サーバー再起動でロック解除
+再起動前（正しいパスワード）: {"error":"ログイン試行回数の上限（4回）に達したため、1時間ログインを制限しています。","retryAfterSec":3600} HTTP429
+再起動後（正しいパスワード）: {"message":"ログインしました","token":"(省略)"} HTTP200
+
+== AP-71 DB停止中のログイン（PostgreSQL を一時停止します）
+ HTTP000
+DB再開後のログイン:  HTTP000
+
+== AP-155 秘密鍵を未設定にして起動
+起動: できた / ログインでトークン取得: できた
+固定文字列 'kari-no-himitsu-kagi' で検証: 成功（固定の代替文字列で署名されている）
+
+== AP-150 DB接続失敗での起動
+終了コード: 1
+[DB] 初期化に失敗したためサーバーを起動できません: Error: connect ECONNREFUSED 127.0.0.1:1
+
+== 完了
