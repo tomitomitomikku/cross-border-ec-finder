@@ -16,6 +16,19 @@
   <p id="empty" style="display:none;">まだお気に入りがありません。</p>
 
   <script>
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(url) {
+      return /^https?:\/\//i.test(String(url ?? '')) ? url : '#';
+    }
+
     async function loadFavorites() {
       const res = await fetch('/api/favorites');
 
@@ -41,10 +54,10 @@
         card.className = 'card';
         card.innerHTML = `
           <div class="info">
-            <a href="${fav.url}" target="_blank">${fav.site_name}</a>
-            <span class="keyword">検索キーワード: ${fav.keyword}</span>
+            <a href="${esc(safeUrl(fav.url))}" target="_blank" rel="noopener noreferrer">${esc(fav.site_name)}</a>
+            <span class="keyword">検索キーワード: ${esc(fav.keyword)}</span>
           </div>
-          <button class="delete" data-id="${fav.id}">☓</button>
+          <button class="delete" data-id="${esc(fav.id)}">☓</button>
         `;
         resultsDiv.appendChild(card);
       });
