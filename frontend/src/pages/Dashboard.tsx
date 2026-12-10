@@ -1438,7 +1438,13 @@ export default function Dashboard() {
       const res = await fetch(`${API_BASE_URL}/api/search?keyword=${encodeURIComponent(keyword)}&scope=global`, {
         credentials: 'include'
       });
-      auctions = await res.json();
+      const data = await res.json().catch(() => null);
+      // 非2xx、または error キーを含む応答は採用しない（#3544）
+      if (res.ok && data && typeof data === 'object' && !Array.isArray(data) && !('error' in data)) {
+        auctions = data;
+      } else {
+        auctions = {};
+      }
     } catch (err) {
       auctions = {};
     }
