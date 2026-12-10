@@ -1,0 +1,62 @@
+[
+ {
+  "id": "AP-50",
+  "actual": "200 {\"message\":\"登録に成功しました\"}。password_hash は `$2b$10$` で始まり、平文ではない",
+  "pass": true,
+  "note": "ハッシュは psql で確認"
+ },
+ {
+  "id": "AP-56",
+  "actual": "a@example.com と b@example.com（同じパスワード）のハッシュは異なる",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-71",
+  "actual": "DB停止の直後にサーバーのプロセスが強制終了した（Unhandled 'error' event、error: terminating connection due to administrator command、code 57P01、Emitted 'error' event on BoundPool instance）。DB再開後も応答なし",
+  "pass": false,
+  "note": "原因：`src/db.js` の Pool に `pool.on('error')` がなく、待機中の接続のエラーを受け取る処理がない。本番でDBが一時停止するとサイト全体が止まる（要起票）"
+ },
+ {
+  "id": "AP-72",
+  "actual": "再起動前 429 → 再起動後 200（ロック解除）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-84",
+  "actual": "401 {\"error\":\"未ログインです\"}",
+  "pass": true,
+  "note": "期限切れトークンは .env の JWT_SECRET で作成"
+ },
+ {
+  "id": "AP-150",
+  "actual": "「[DB] 初期化に失敗したためサーバーを起動できません: Error: connect ECONNREFUSED」と表示し、終了コード1",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-151",
+  "actual": "200。Access-Control-Allow-Origin: http://localhost:5173、Access-Control-Allow-Credentials: true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-152",
+  "actual": "500（エラー応答）。Access-Control-Allow-Origin なし",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-154",
+  "actual": "Set-Cookie: connect.sid=…; Path=/; Expires=7日後; HttpOnly; SameSite=Lax（Secure なし）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-155",
+  "actual": "起動でき、ログインもできた。発行されたトークンは固定文字列 'kari-no-himitsu-kagi' で検証に成功",
+  "pass": true,
+  "note": "現状の確認どおり。秘密鍵が推測できるとトークンを偽造できるため、本番で未設定にしないこと（起票を検討）"
+ }
+]

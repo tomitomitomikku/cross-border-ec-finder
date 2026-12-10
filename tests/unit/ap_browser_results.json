@@ -1,0 +1,512 @@
+[
+ {
+  "id": "AP-01",
+  "actual": "200 [\"yahooAuction\",\"ebaySold\",\"mercari\",\"amazon\",\"rakuten\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-02",
+  "actual": "200 [\"yahooAuction\",\"mercari\",\"amazon\",\"rakuten\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-03",
+  "actual": "200 [\"ebaySold\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-04",
+  "actual": "200 [\"yahooAuction\",\"ebaySold\",\"mercari\",\"amazon\",\"rakuten\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-05",
+  "actual": "400 {\"error\":\"keywordが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-06",
+  "actual": "400 {\"error\":\"keywordが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-07",
+  "actual": "200 https://auctions.yahoo.co.jp/search/search?p=A%26B%20%E6%97%A5%E6%9C%AC%E8%AA%9E",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-10",
+  "actual": "200 {\"usdToJpy\":160.66}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-20",
+  "actual": "200 mock=true intent=current 件数=6",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-21",
+  "actual": "200 intent=auction",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-22",
+  "actual": "200 件数=3 region=[\"domestic\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-23",
+  "actual": "200 件数=3 region=[\"overseas\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-24",
+  "actual": "200 件数=6",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-25",
+  "actual": "400 {\"error\":\"textが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-26",
+  "actual": "400 {\"error\":\"textが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-27",
+  "actual": "500。Express の既定のエラーページ（HTML）が返り、TypeError（req.body が未定義）の内容が表示された",
+  "pass": false,
+  "note": "Content-Type・本文なしの POST。開発モードではエラーの詳細がそのまま画面に出る点も確認したい"
+ },
+ {
+  "id": "AP-40",
+  "actual": "200 sufficient=true 3000〜8000 mock=true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-41",
+  "actual": "200 sufficient=false message=キーワード不足、正式な商品名を入力してください",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-42",
+  "actual": "400 {\"error\":\"textが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-50",
+  "actual": "200 {\"message\":\"登録に成功しました\"}",
+  "pass": true,
+  "note": "password_hash の確認は psql で別途"
+ },
+ {
+  "id": "AP-51",
+  "actual": "400 {\"error\":\"すでに登録されているメールアドレスです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-52",
+  "actual": "400 {\"error\":\"メールアドレスとパスワードが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-53",
+  "actual": "400 {\"error\":\"メールアドレスとパスワードが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-54",
+  "actual": "400 {\"error\":\"メールアドレスとパスワードが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-55",
+  "actual": "200 {\"message\":\"登録に成功しました\"}",
+  "pass": true,
+  "note": "現状の確認：大文字違いのメールは別ユーザーとして登録される"
+ },
+ {
+  "id": "AP-60",
+  "actual": "200 message=ログインしました token.userId=1 Cookieでの/api/me={\"userId\":1}",
+  "pass": true,
+  "note": "Set-Cookie はブラウザから見えないため、続く /api/me がCookieだけで通ることで確認"
+ },
+ {
+  "id": "AP-61",
+  "actual": "401 メールアドレスまたはパスワードが違います。（あと3回で1時間の制限がかかります）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-62",
+  "actual": "401 メールアドレスまたはパスワードが違います。（あと2回で1時間の制限がかかります）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-63",
+  "actual": "401 メールアドレスまたはパスワードが違います。（あと1回失敗すると1時間ログインできなくなります）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-64",
+  "actual": "429 {\"error\":\"ログイン試行回数の上限（4回）に達したため、1時間ログインを制限しています。\",\"retryAfterSec\":3600}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-65",
+  "actual": "429 retryAfterSec=3600 → 約2秒後 429 retryAfterSec=3598",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-67",
+  "actual": "1回目 401 メールアドレスまたはパスワードが違います。（あと3回で1時間の制限がかかります） ／ 2回目 （あと2回で…）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-68",
+  "actual": "成功 200 → 失敗 401 メールアドレスまたはパスワードが違います。（あと3回で1時間の制限がかかります）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-69",
+  "actual": "Case@x.com で3回失敗 → case@x.com の4回目 429 retryAfterSec=3600",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-70",
+  "actual": "{}→400 {\"error\":\"メールアドレスとパスワードが必要です\"}、パスワードなし→400、続く誤りの表示は「あと3回」（回数に数えていない）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-80",
+  "actual": "200 {\"userId\":1}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-81",
+  "actual": "200 {\"userId\":1}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-82",
+  "actual": "401 {\"error\":\"未ログインです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-83",
+  "actual": "401 {\"error\":\"未ログインです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-85",
+  "actual": "200 {\"userId\":1}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-90",
+  "actual": "401 {\"error\":\"ログインが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-91",
+  "actual": "200 {\"message\":\"お気に入りに追加しました\"} 件数 0→1",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-92",
+  "actual": "409 {\"error\":\"すでにお気に入り登録済みです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-93",
+  "actual": "200 {\"message\":\"お気に入りに追加しました\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-94",
+  "actual": "200 site_name=null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-95",
+  "actual": "{}→500 {\"error\":\"登録に失敗しました\"}、urlなし→500 {\"error\":\"登録に失敗しました\"}",
+  "pass": true,
+  "note": "現状の確認どおり500。本来は400が望ましい"
+ },
+ {
+  "id": "AP-96",
+  "actual": "200 {\"message\":\"お気に入りに追加しました\"}（javascript:alert(1) が登録された）",
+  "pass": false,
+  "note": "URLの検査がない。マイページでリンクとして表示すると危険（要起票）"
+ },
+ {
+  "id": "AP-100",
+  "actual": "401 {\"error\":\"ログインが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-101",
+  "actual": "200 []",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-102",
+  "actual": "200 id=[8,7,4,1]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-103",
+  "actual": "Aの取得結果の user_id=[1]（A=1）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-110",
+  "actual": "401 {\"error\":\"ログインが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-111",
+  "actual": "200 {\"message\":\"削除しました\"} 削除後の存在=false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-112",
+  "actual": "200 Bのデータの残存=true",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-113",
+  "actual": "200 {\"message\":\"削除しました\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-114",
+  "actual": "500 {\"error\":\"削除に失敗しました\"}",
+  "pass": true,
+  "note": "現状の確認どおり500。本来は400が望ましい"
+ },
+ {
+  "id": "AP-120",
+  "actual": "401 {\"error\":\"ログインが必要です\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-121",
+  "actual": "200 {\"message\":\"初スコアを記録しました\",\"bestScore\":100,\"updated\":true}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-136",
+  "actual": "Bearerのみ（Cookie送信なし）で 200",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-122",
+  "actual": "200 {\"message\":\"自己ベストを更新しました\",\"bestScore\":150,\"updated\":true}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-123",
+  "actual": "200 {\"message\":\"自己ベスト維持\",\"bestScore\":150,\"updated\":false}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-124",
+  "actual": "200 {\"message\":\"自己ベスト維持\",\"bestScore\":150,\"updated\":false}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-125",
+  "actual": "初スコアを記録しました(best=300) → 自己ベストを更新しました(best=200) → 自己ベスト維持(best=200)",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-126",
+  "actual": "200 {\"message\":\"初スコアを記録しました\",\"bestScore\":7,\"updated\":true}、sort/normal のランキングに記録あり",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-127",
+  "actual": "hard: 初スコアを記録しました(best=10)／normal の自己ベスト=150",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-128",
+  "actual": "foo→400 {\"error\":\"不正なスコアデータです\"}、BATTLE→400",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-129",
+  "actual": "400 {\"error\":\"不正なスコアデータです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-130",
+  "actual": "400 {\"error\":\"不正なスコアデータです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-131",
+  "actual": "\"abc\"→400、省略→400",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-132",
+  "actual": "200 {\"message\":\"初スコアを記録しました\",\"bestScore\":13,\"updated\":true}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-133",
+  "actual": "200 {\"message\":\"初スコアを記録しました\",\"bestScore\":0,\"updated\":true}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-134",
+  "actual": "200 {\"message\":\"初スコアを記録しました\",\"bestScore\":100,\"updated\":true}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-135",
+  "actual": "200 {\"message\":\"初スコアを記録しました\",\"bestScore\":0,\"updated\":true}（null が0点として受理された）",
+  "pass": false,
+  "note": "just では0が最良のため、ランキング1位を不正に取れる（要起票）"
+ },
+ {
+  "id": "AP-140",
+  "actual": "認証なしで 200",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-141",
+  "actual": "difficulty=normal score=[300,250,200,150,90]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-142",
+  "actual": "件数=5 rank=[1,2,3,4,5]（記録は7人）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-145",
+  "actual": "displayName=[\"abcdefghijkl…\",\"taro\",\"r3\",\"a\",\"r4\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-148",
+  "actual": "トップ=[\"gameId\",\"difficulty\",\"ranking\"] 要素=[\"rank\",\"userId\",\"displayName\",\"score\",\"updatedAt\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-143",
+  "actual": "[\"tie1:50\",\"tie2:50\",\"a:200\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-144",
+  "actual": "[\"tie1:50\",\"tie2:50\"]（tie1 が約1秒先に記録）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-146",
+  "actual": "200 {\"gameId\":\"flash\",\"difficulty\":\"ex\",\"ranking\":[]}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-147",
+  "actual": "gameIdなし/foo/difficulty=easy → 400/400/400 {\"error\":\"不正なパラメータです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-75",
+  "actual": "200 {\"message\":\"ログアウトしました\"}、続く /api/me（Cookie）→ 401",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-76",
+  "actual": "200 {\"message\":\"ログアウトしました\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "AP-77",
+  "actual": "ログアウト後のBearer→ 200 {\"userId\":1}",
+  "pass": true,
+  "note": "現状の確認どおり、トークンは期限まで有効"
+ }
+]

@@ -1,0 +1,266 @@
+[
+ {
+  "id": "FE-01",
+  "actual": "null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-02",
+  "actual": "getAuthToken=\"abc\"、localStorage.authToken=\"abc\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-03",
+  "actual": "null→null、''→null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-04",
+  "actual": "Authorization=Bearer tok、credentials=include、Content-Type=application/json",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-05",
+  "actual": "Authorizationの有無=false",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-06",
+  "actual": "message=未ログインです、status=401、data={\"error\":\"未ログインです\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-07",
+  "actual": "message=エラーが発生しました",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-08",
+  "actual": "例外 SyntaxError: Unexpected token < in JSON（status は付かない: undefined）",
+  "pass": true,
+  "note": "例外は発生する。ただし JSON の解析エラーがそのまま出るため、画面のメッセージは汎用にならない"
+ },
+ {
+  "id": "FE-09",
+  "actual": "getAuthToken=\"t1\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-10",
+  "actual": "getAuthToken=\"keep\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-11",
+  "actual": "例外=true、トークン=\"keep\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-12",
+  "actual": "POST http://localhost:3000/api/logout、トークン=null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-13",
+  "actual": "例外=true、トークン=null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-14",
+  "actual": "POST http://localhost:3000/api/signup {\"email\":\"e@x\",\"password\":\"p\"} / POST http://localhost:3000/api/signup {\"email\":\"e@x\",\"password\":\"p\"}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-15",
+  "actual": "GET http://localhost:3000/api/search?keyword=A%26B&scope=domestic",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-16",
+  "actual": "DELETE http://localhost:3000/api/favorites/5",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-17",
+  "actual": "http://localhost:3000/api/me",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-18",
+  "actual": "https://x.example/api/me",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-20",
+  "actual": "{}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-21",
+  "actual": "{}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-22",
+  "actual": "[120,null]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-23",
+  "actual": "[\"normal\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-24",
+  "actual": "[\"normal\",\"hard\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-25",
+  "actual": "[\"normal\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-26",
+  "actual": "[\"normal\",\"hard\"]、保存={\"battle\":[\"normal\",\"hard\"]}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-27",
+  "actual": "[\"normal\",\"hard\",\"ex\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-28",
+  "actual": "[\"normal\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-29",
+  "actual": "送信=0回、保存=null",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-30",
+  "actual": "ローカル=100、送信=POST http://localhost:3000/api/minigame-scores {\"gameId\":\"battle\",\"difficulty\":\"normal\",\"score\":100}",
+  "pass": true,
+  "note": "送信ヘッダ: {\"Content-Type\":\"application/json\"}（Authorization なし。Cookie のみで認証）"
+ },
+ {
+  "id": "FE-31",
+  "actual": "150後=150、120後=150、送信=2回",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-32",
+  "actual": "200後=200、400後=200",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-33",
+  "actual": "ローカル=13、送信本文={\"gameId\":\"battle\",\"difficulty\":\"normal\",\"score\":13}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-34",
+  "actual": "例外なし",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-35",
+  "actual": "例外なし（送信=1回）",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-40",
+  "actual": "\"未記録\"",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-41",
+  "actual": "[\"±1.500秒\",\"±0.000秒\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-42",
+  "actual": "\"12,345\"",
+  "pass": true,
+  "note": "toLocaleString は実行環境のロケールに依存（ja-JP・en-US では 12,345）"
+ },
+ {
+  "id": "FE-43",
+  "actual": "[\"80点\",\"7コンボ\",\"5連続\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-44",
+  "actual": "{\"whack\":{\"hard\":9}}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-45",
+  "actual": "{\"battle\":{\"normal\":100}}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-46",
+  "actual": "{\"whack\":{\"normal\":3}}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-47",
+  "actual": "空→{}、壊れた→{}",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-50",
+  "actual": "[\"あと30秒\",\"あと59秒\"]",
+  "pass": true,
+  "note": ""
+ },
+ {
+  "id": "FE-51",
+  "actual": "[\"あと約1分（60秒）\",\"あと約2分（61秒）\",\"あと約60分（3600秒）\"]",
+  "pass": true,
+  "note": ""
+ }
+]
