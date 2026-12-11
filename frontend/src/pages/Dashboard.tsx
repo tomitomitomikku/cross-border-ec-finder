@@ -1371,6 +1371,8 @@ export default function Dashboard() {
 
   const [favoritedUrls, setFavoritedUrls] = useState<Set<string>>(new Set());
   const [hasSearched, setHasSearched] = useState<boolean>(false);
+  // #3844: お気に入り登録時に送るキーワード。入力欄の現在の値ではなく、検索を実行した時点の語を保持する。
+  const [searchedKeyword, setSearchedKeyword] = useState<string>('');
 
   useEffect(() => {
     async function fetchRate() {
@@ -1404,6 +1406,7 @@ export default function Dashboard() {
     e.preventDefault();
     if (!keyword.trim()) return;
 
+    setSearchedKeyword(keyword);
     setLoading(true);
     setHasSearched(true);
     setSearchDoneNotice(false);
@@ -1490,7 +1493,7 @@ export default function Dashboard() {
       const res = await fetch(`${API_BASE_URL}/api/favorites`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keyword, url, siteName }),
+        body: JSON.stringify({ keyword: searchedKeyword || keyword, url, siteName }),
         credentials: 'include'
       });
       const data = await res.json();
@@ -1799,6 +1802,19 @@ export default function Dashboard() {
                             </div>
                             {item.trustReason && (
                               <div className="mt-1 text-xs text-ink/70">判定理由: {item.trustReason}</div>
+                            )}
+                            {/* #3843: 客観指標で risky に引き上げた場合は、その旨と根拠を表示する */}
+                            {item.trustAdjusted && (
+                              <div className="mt-1 rounded-sm bg-stamp-red/5 px-2 py-1 text-xs text-stamp-red">
+                                <div className="font-bold">客観的な指標から「信頼性の低いサイト」に引き上げました</div>
+                                {Array.isArray(item.trustEvidence) && item.trustEvidence.length > 0 && (
+                                  <ul className="mt-0.5 list-disc pl-4">
+                                    {item.trustEvidence.map((ev, i) => (
+                                      <li key={i}>{ev}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
                             )}
                             <div className="mt-1 text-xs text-ink/80">{item.snippet}</div>
                           </div>
