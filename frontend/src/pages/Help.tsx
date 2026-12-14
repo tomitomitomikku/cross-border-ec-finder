@@ -1,8 +1,13 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePageMeta } from '../usePageMeta';
 
 export default function Help() {
   const navigate = useNavigate();
+  usePageMeta(
+    'ヘルプ・使い方 | Item Journal',
+    '海外通販・個人輸入のヘルプです。決済方法、関税・消費税の目安、怪しいサイトの見分け方、よく使う英単語、転送サービスの使い方と、Item Journal の使い方をまとめています。'
+  );
 
   return (
     <div className="mx-auto my-6 max-w-[800px] rounded-xl border border-line bg-paper p-5 leading-relaxed text-ink shadow-xs">
