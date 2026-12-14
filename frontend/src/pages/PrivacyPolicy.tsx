@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { usePageMeta } from '../usePageMeta';
 
 interface PrivacyPolicyProps {
   onBack?: () => void;
@@ -7,6 +8,10 @@ interface PrivacyPolicyProps {
 
 export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
   const navigate = useNavigate();
+  usePageMeta(
+    'プライバシーポリシー・免責事項 | Item Journal',
+    'Item Journal（item-journal.com）のプライバシーポリシーと免責事項です。取得する情報の利用目的、Cookie・広告（Google AdSense）の扱い、表示内容の正確性などについて説明しています。'
+  );
 
   const handleBack = () => {
     if (onBack) {
