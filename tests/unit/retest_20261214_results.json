@@ -1,0 +1,25 @@
+{
+ "date": "2026-12-14",
+ "commit": "9cab8cf",
+ "note": "バグ修正 PR #6 の再テスト（利用者のPC、DEV_MOCK=1）",
+ "AP-27": {
+  "pass": true,
+  "actual": "本文なしPOST /api/smart-search -> 400 {\"error\":\"textが必要です\"}。壊れたJSON -> 400 {\"error\":\"リクエスト本文のJSONが不正です\"}",
+  "redmine": "#3842"
+ },
+ "AP-71": {
+  "pass": true,
+  "actual": "待機中の接続がある状態でDB停止 -> ログに [DB] 待機中の接続でエラーが発生しました(処理は継続します): 57P01。停止中は 500 {\"error\":\"サーバーでエラーが発生しました\"}（10:08:22〜10:10:24）、DB再開後 10:10:27 から 200",
+  "redmine": "#3841"
+ },
+ "FE-71": {
+  "pass": true,
+  "actual": "trustAdjusted のカードだけに引き上げの文と trustEvidence を表示",
+  "redmine": "#3843"
+ },
+ "FE-72": {
+  "pass": true,
+  "actual": "保存された keyword は「ゲーム機 相場」（入力欄は「ポケモン」）",
+  "redmine": "#3844"
+ }
+}
