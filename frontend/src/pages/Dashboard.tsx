@@ -1404,6 +1404,11 @@ export default function Dashboard() {
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
+    await runSearch();
+  };
+
+  // #3906: 検索失敗時の「もう一度検索する」ボタンからも呼べるよう、検索処理本体を分離
+  const runSearch = async () => {
     if (!keyword.trim()) return;
 
     setSearchedKeyword(keyword);
@@ -1713,7 +1718,27 @@ export default function Dashboard() {
             </div>
           )}
 
-          {hasSearched && !loading && (
+          {/* #3906: 検索に失敗したときは、意図の判定の文・地域フィルター・タブを出さず、エラーとやり直しの案内だけを表示する */}
+          {hasSearched && !loading && smartError && (
+            <div
+              role="alert"
+              className="my-4 rounded-xl border-2 border-stamp-red/40 bg-white p-4 shadow-xs"
+            >
+              <p className="text-sm font-bold text-stamp-red">検索に失敗しました。</p>
+              <p className="mt-1 text-xs text-ink/70">
+                通信状況を確認して、しばらくしてからもう一度お試しください。
+              </p>
+              <button
+                type="button"
+                onClick={() => runSearch()}
+                className="mt-3 cursor-pointer rounded-md border-0 bg-navy px-4 py-1.5 text-xs font-bold text-paper transition hover:opacity-90"
+              >
+                もう一度検索する
+              </button>
+            </div>
+          )}
+
+          {hasSearched && !loading && !smartError && (
             <div>
               <p className="my-2 text-xs text-ink/70">
                 {intentLabels[intent] || intentLabels.unknown}
@@ -1771,9 +1796,7 @@ export default function Dashboard() {
                       海外サイトは、アクセスすると日本版のサイトに自動で転送される場合があります。転送された場合は、ページ内の国・地域の設定から切り替えてください。
                     </div>
                   )}
-                  {smartError ? (
-                    <p className="text-sm text-ink/70">検索に失敗しました。</p>
-                  ) : visibleSmartItems.length === 0 ? (
+                  {visibleSmartItems.length === 0 ? (
                     <p className="text-sm text-ink/70">該当するサイトはありません。</p>
                   ) : (
                     visibleSmartItems.map((item, idx) => {
