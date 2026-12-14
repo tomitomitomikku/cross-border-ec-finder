@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Noto+Sans+JP:wght@400;500&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -13,7 +14,6 @@
    コンセプト: 税関申告書・郵便荷物タグ
 ========================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Noto+Sans+JP:wght@400;500&display=swap');
 
 :root {
   --navy: #1B2A4A;

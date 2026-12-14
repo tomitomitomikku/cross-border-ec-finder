@@ -97,7 +97,9 @@ export default function Login() {
         />
         <input
           type="password"
-          placeholder="パスワード"
+          placeholder={isLoginMode ? 'パスワード' : 'パスワード（8文字以上）'}
+          minLength={isLoginMode ? undefined : 8}
+          maxLength={72}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           disabled={isBlocked || isSubmitting}
