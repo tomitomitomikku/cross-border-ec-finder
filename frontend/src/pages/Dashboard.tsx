@@ -1418,6 +1418,7 @@ export default function Dashboard() {
     let detectedIntent = 'unknown';
     let items: SmartItem[] = [];
     let auctions: Record<string, string> = {};
+    const favoritesLoading = loadFavoritedUrls(); // #3846: 検索と並行して読み込む
 
     try {
       const smartRes = await fetch(`${API_BASE_URL}/api/smart-search`, {
@@ -1455,6 +1456,7 @@ export default function Dashboard() {
     setIntent(detectedIntent);
     setSmartItems(items);
     setAuctionUrls(auctions);
+    await favoritesLoading;
     setLoading(false);
     setActiveTab(detectedIntent === 'auction' ? 'panelAuction' : 'panelCurrent');
 
@@ -1485,6 +1487,20 @@ export default function Dashboard() {
 
     if (viewMode === 'game') {
       setMarketDoneNotice(true);
+    }
+  };
+
+  // #3846: 登録済みのお気に入りのURLを読み込み、検索結果の ♥ に反映する
+  const loadFavoritedUrls = async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/favorites`, { credentials: 'include' });
+      if (!res.ok) return; // 未ログイン（401）などは今の表示のまま
+      const rows = await res.json();
+      if (Array.isArray(rows)) {
+        setFavoritedUrls(new Set(rows.map((row: { url: string }) => row.url)));
+      }
+    } catch (err) {
+      // 読み込めなくても、検索結果はそのまま表示する
     }
   };
 
