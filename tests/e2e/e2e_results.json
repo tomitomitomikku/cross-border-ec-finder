@@ -73,9 +73,16 @@
   "actual": "検索結果と相場の結果が出ている状態で「リセット」を押すと、検索欄は空、検索結果と相場の結果は消え、解説セクションが表示された"
  },
  "E2E-14": {
-  "pass": false,
-  "actual": "①「ログアウト」でログイン画面に移った（/api/me は401）。②/mypage は「ログインが必要です」のあとログイン画面に移った。③/ は検索画面を表示（公開）。④/dashboard はログイン画面に移らず、検索画面が表示された",
-  "note": "App.tsx の isAuthenticated が常に true のため（単体テスト FE-63、Redmine #3547）"
+  "pass": true,
+  "actual": "2026-12-14 (b4aaf69): ログアウト後、/dashboard・/mypage はログイン画面へ、/ は検索画面",
+  "note": "App.tsx の isAuthenticated が常に true のため（単体テスト FE-63、Redmine #3547）",
+  "previous": {
+   "date": "2026-12-10",
+   "commit": "2cd2cc7",
+   "pass": false,
+   "actual": "①「ログアウト」でログイン画面に移った（/api/me は401）。②/mypage は「ログインが必要です」のあとログイン画面に移った。③/ は検索画面を表示（公開）。④/dashboard はログイン画面に移らず、検索画面が表示された"
+  },
+  "redmine": "#3547"
  },
  "E2E-15": {
   "pass": true,
