@@ -125,6 +125,10 @@ export default function Help() {
           <li>サイト全体の日本語/英語が不自然(機械翻訳感が強い)</li>
           <li>会社情報・住所・問い合わせ先が不明瞭</li>
           <li>レビュー・評価が全くない、または不自然に高評価ばかり</li>
+          {/* #3559: 要件定義書 FR-07 の項目 */}
+          <li>ドメイン(URL)の取得時期が新しい(登録から間もない)</li>
+          <li>有名ブランドや大手サイトに似せたドメイン(なりすましドメイン)。例: 綴りを1文字変えたURLや、ハイフンを多用したURL</li>
+          <li>鍵マーク(SSL / https)があるだけで安心しない。鍵マークは通信が暗号化されていることを示すだけで、運営者が信頼できることを保証するものではない</li>
         </ul>
       </section>
 
@@ -155,6 +159,15 @@ export default function Help() {
             <tr>
               <td className="border border-line px-2.5 py-2 font-bold text-navy">Shipping</td>
               <td className="border border-line px-2.5 py-2">配送・送料</td>
+            </tr>
+            {/* #3559: 要件定義書 FR-07 の項目 */}
+            <tr>
+              <td className="border border-line px-2.5 py-2 font-bold text-navy">Ships to</td>
+              <td className="border border-line px-2.5 py-2">発送先(配送できる国・地域)。「Japan」が含まれていないと日本へは届かない</td>
+            </tr>
+            <tr>
+              <td className="border border-line px-2.5 py-2 font-bold text-navy">Tracking number</td>
+              <td className="border border-line px-2.5 py-2">追跡番号(荷物の配送状況を調べるための番号)</td>
             </tr>
             <tr>
               <td className="border border-line px-2.5 py-2 font-bold text-navy">In Stock / Out of Stock</td>

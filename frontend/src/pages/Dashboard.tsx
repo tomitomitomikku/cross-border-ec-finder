@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { safeHref } from '../utils/url';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
@@ -1328,12 +1329,11 @@ const siteNames: Record<string, string> = {
   ebaySold: "eBay(過去の落札)",
   mercari: "メルカリ",
   amazon: "Amazon",
-  rakuten: "楽天市場",
-  etsy: "Etsy",
-  aliexpress: "AliExpress"
+  rakuten: "楽天市場"
 };
 
-const OVERSEAS_SITE_KEYS = ['ebaySold', 'etsy', 'aliexpress'];
+// 海外の相場サイト（FR-04 の対象は5サイト。Etsy・AliExpress は対象外、#3555）
+const OVERSEAS_SITE_KEYS = ['ebaySold'];
 
 const trustLabels: Record<string, string> = {
   trusted: "信頼できるサイト",
@@ -1788,7 +1788,7 @@ export default function Dashboard() {
                         >
                           <div className="min-w-0 flex-1">
                             <a
-                              href={item.url}
+                              href={safeHref(item.url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => {
@@ -1866,7 +1866,7 @@ export default function Dashboard() {
                           className="mb-2.5 flex items-center justify-between gap-3 rounded-lg border border-line bg-white p-3.5 shadow-xs transition hover:border-navy/50"
                         >
                           <a
-                            href={url}
+                            href={safeHref(url)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-sm font-bold text-navy no-underline hover:text-stamp-red hover:underline"

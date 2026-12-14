@@ -1,10 +1,33 @@
-import React, { useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet, Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { api } from './api';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import MyPage from './pages/MyPage';
 import Help from './pages/Help';
 import { PrivacyPolicy } from './pages/PrivacyPolicy';
+
+// 認証ガード（Redmine #3547）：/api/me でログイン状態を確認し、未ログインなら /login へ移動する。
+// /mypage と /dashboard の間を移動したときは同じガードが使い回されるため、パスが変わるたびに確認し直す
+function RequireAuth({ children }: { children: React.ReactElement }) {
+  const location = useLocation();
+  const [status, setStatus] = useState<'checking' | 'ok' | 'ng'>('checking');
+
+  useEffect(() => {
+    let alive = true;
+    setStatus('checking');
+    api.me()
+      .then(() => { if (alive) setStatus('ok'); })
+      .catch(() => { if (alive) setStatus('ng'); });
+    return () => { alive = false; };
+  }, [location.pathname]);
+
+  if (status === 'checking') {
+    return <p className="py-10 text-center text-sm text-ink/70">確認中...</p>;
+  }
+  if (status === 'ng') return <Navigate to="/login" replace />;
+  return children;
+}
 
 function PrivacyPolicyRoute() {
   const navigate = useNavigate();
@@ -34,9 +57,6 @@ function LayoutWithAd() {
 }
 
 export default function App() {
-  // 常にログイン済みとして扱う（拡張機能やデモ用）
-  const [isAuthenticated] = useState<boolean>(true);
-
   return (
     <BrowserRouter>
       <Routes>
@@ -47,13 +67,13 @@ export default function App() {
         <Route element={<LayoutWithAd />}>
           <Route
             path="/mypage"
-            element={isAuthenticated ? <MyPage /> : <Navigate to="/login" replace />}
+            element={<RequireAuth><MyPage /></RequireAuth>}
           />
           <Route path="/help" element={<Help />} />
           <Route path="/privacy" element={<PrivacyPolicyRoute />} />
           <Route
             path="/dashboard"
-            element={isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />}
+            element={<RequireAuth><Dashboard /></RequireAuth>}
           />
           <Route path="/" element={<Dashboard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
