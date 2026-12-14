@@ -281,11 +281,27 @@ function generateAuctionUrls(keyword, scope) {
   };
 }
 
+// ---- 入力の検証（Redmine #2186・#3263） ----
+const SEARCH_TEXT_MAX = 200;     // 検索語・相場の入力の上限（文字数）
+const EMAIL_MAX = 254;           // メールアドレスの上限（RFC 5321）
+const PASSWORD_MIN = 8;          // 新規登録のパスワードの下限
+const PASSWORD_MAX = 72;         // bcrypt が扱える上限（72バイト）
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// 検索語の検証。問題がなければ null、あれば400で返すエラー文を返す
+//   文字列でない・空白だけ → 「<name>が必要です」、上限を超える → 「<name>は200文字以内で…」
+function searchTextError(value, name) {
+  if (typeof value !== 'string' || value.trim() === '') return `${name}が必要です`;
+  if (value.length > SEARCH_TEXT_MAX) return `${name}は${SEARCH_TEXT_MAX}文字以内で入力してください`;
+  return null;
+}
+
 app.get('/api/search', (req, res) => {
   const keyword = req.query.keyword;
   const scope = normalizeScope(req.query.scope);
-  if (!keyword) {
-    return res.status(400).json({ error: 'keywordが必要です' });
+  const keywordError = searchTextError(keyword, 'keyword');
+  if (keywordError) {
+    return res.status(400).json({ error: keywordError });
   }
   res.json(generateAuctionUrls(keyword, scope));
 });
@@ -471,8 +487,9 @@ function sanitizeSmartResults(results) {
 app.post('/api/smart-search', async (req, res) => {
   const { text } = req.body;
   const scope = normalizeScope(req.body.scope);
-  if (!text) {
-    return res.status(400).json({ error: 'textが必要です' });
+  const textError = searchTextError(text, 'text');
+  if (textError) {
+    return res.status(400).json({ error: textError });
   }
 
   if (DEV_MOCK) {
@@ -565,8 +582,9 @@ ${scopeInstruction}
 // ---- FR-12: 相場チェック ----
 app.post('/api/market-price', async (req, res) => {
   const { text } = req.body;
-  if (!text) {
-    return res.status(400).json({ error: 'textが必要です' });
+  const textError = searchTextError(text, 'text');
+  if (textError) {
+    return res.status(400).json({ error: textError });
   }
 
   if (DEV_MOCK) {
@@ -631,6 +649,12 @@ app.post('/api/signup', async (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ error: 'メールアドレスとパスワードが必要です' });
   }
+  if (typeof email !== 'string' || email.length > EMAIL_MAX || !EMAIL_PATTERN.test(email)) {
+    return res.status(400).json({ error: 'メールアドレスの形式が正しくありません' });
+  }
+  if (typeof password !== 'string' || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+    return res.status(400).json({ error: `パスワードは${PASSWORD_MIN}〜${PASSWORD_MAX}文字で入力してください` });
+  }
 
   try {
     const passwordHash = await bcrypt.hash(password, 10);
@@ -652,6 +676,11 @@ app.post('/api/login', async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'メールアドレスとパスワードが必要です' });
+  }
+  // 文字列でない値や極端に長い値は、照合せずに400（失敗回数には数えない）
+  if (typeof email !== 'string' || typeof password !== 'string' ||
+      email.length > EMAIL_MAX || password.length > PASSWORD_MAX) {
+    return res.status(400).json({ error: 'メールアドレスまたはパスワードの形式が正しくありません' });
   }
 
   const attemptKey = getLoginAttemptKey(req, email);
@@ -802,6 +831,10 @@ app.delete('/api/favorites/:id', async (req, res) => {
   const userId = getAuthenticatedUserId(req);
   if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
+  }
+  // id は正の整数のみ（数字以外は DB のエラーで500になっていた。単体テスト AP-114）
+  if (!/^[1-9][0-9]{0,9}$/.test(req.params.id) || Number(req.params.id) > 2147483647) {
+    return res.status(400).json({ error: 'IDが不正です' });
   }
 
   try {
