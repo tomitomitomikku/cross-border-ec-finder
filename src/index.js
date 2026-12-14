@@ -61,6 +61,15 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// #3842: Express 5 では本文なしのリクエストで req.body が undefined になる。
+// 各APIの分割代入で TypeError にならないよう、空オブジェクトにそろえる。
+app.use((req, res, next) => {
+  if (req.body === undefined || req.body === null) {
+    req.body = {};
+  }
+  next();
+});
+
 const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
 
 app.use(session({
@@ -875,6 +884,23 @@ app.get('/api/me', (req, res) => {
     return res.status(401).json({ error: '未ログインです' });
   }
   res.json({ userId });
+});
+
+// #3842: 最後のエラーハンドラ。Express 既定のHTMLエラーページ(スタックトレース入り)を返さない。
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'リクエスト本文のJSONが不正です' });
+  }
+  if (err && typeof err.message === 'string' && err.message.startsWith('Not allowed by CORS')) {
+    return res.status(403).json({ error: '許可されていないオリジンです' });
+  }
+  console.error('[unhandled]', err);
+  const status = err && Number.isInteger(err.status) && err.status >= 400 ? err.status : 500;
+  if (isProduction) {
+    return res.status(status).json({ error: 'サーバーでエラーが発生しました' });
+  }
+  res.status(status).json({ error: 'サーバーでエラーが発生しました', detail: String(err && err.message) });
 });
 
 initDatabase()

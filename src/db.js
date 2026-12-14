@@ -16,6 +16,12 @@ const pool = new Pool({
     : false
 });
 
+// #3841: 待機中の接続でエラー(DB停止・再起動 57P01 など)が起きても
+// プロセスを落とさない。pg はこの接続を破棄し、次の要求で新しく接続し直す。
+pool.on('error', (err) => {
+  console.error('[DB] 待機中の接続でエラーが発生しました(処理は継続します):', err.code || '', err.message);
+});
+
 async function initDatabase() {
   const client = await pool.connect();
   try {
