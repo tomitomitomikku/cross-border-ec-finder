@@ -288,6 +288,12 @@ const PASSWORD_MIN = 8;          // 新規登録のパスワードの下限
 const PASSWORD_MAX = 72;         // bcrypt が扱える上限（72バイト）
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// メールアドレスをそろえる（前後の空白を除き、小文字にする）。
+// 実際のメールサービスや多くのWebサービスと同じく、大文字・小文字を区別しない（単体テスト AP-55）
+function normalizeEmail(email) {
+  return String(email).trim().toLowerCase();
+}
+
 // 検索語の検証。問題がなければ null、あれば400で返すエラー文を返す
 //   文字列でない・空白だけ → 「<name>が必要です」、上限を超える → 「<name>は200文字以内で…」
 function searchTextError(value, name) {
@@ -649,18 +655,28 @@ app.post('/api/signup', async (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ error: 'メールアドレスとパスワードが必要です' });
   }
-  if (typeof email !== 'string' || email.length > EMAIL_MAX || !EMAIL_PATTERN.test(email)) {
+  if (typeof email !== 'string' || email.length > EMAIL_MAX || !EMAIL_PATTERN.test(email.trim())) {
     return res.status(400).json({ error: 'メールアドレスの形式が正しくありません' });
   }
   if (typeof password !== 'string' || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
     return res.status(400).json({ error: `パスワードは${PASSWORD_MIN}〜${PASSWORD_MAX}文字で入力してください` });
   }
+  const normalizedEmail = normalizeEmail(email);
 
   try {
+    // 大文字・小文字だけが違うアドレスが、すでに登録されていないか（以前は区別して保存していたため LOWER で比べる）
+    const { rows: existing } = await query(
+      'SELECT 1 FROM users WHERE LOWER(email) = $1 LIMIT 1',
+      [normalizedEmail]
+    );
+    if (existing.length > 0) {
+      return res.status(400).json({ error: 'すでに登録されているメールアドレスです' });
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
     await query(
       'INSERT INTO users (email, password_hash) VALUES ($1, $2)',
-      [email, passwordHash]
+      [normalizedEmail, passwordHash]
     );
     res.json({ message: '登録に成功しました' });
   } catch (err) {
@@ -731,14 +747,20 @@ app.post('/api/login', async (req, res) => {
   };
 
   try {
-    const { rows } = await query('SELECT * FROM users WHERE email = $1', [email]);
-    const user = rows[0];
-    if (!user) {
-      return recordFailure();
+    // 大文字・小文字を区別せずに照合する。以前は区別して保存していたため、
+    // 大文字・小文字だけが違うアカウントが複数ある場合は、パスワードが合う方でログインする
+    const { rows } = await query(
+      'SELECT * FROM users WHERE LOWER(email) = $1 ORDER BY id',
+      [normalizeEmail(email)]
+    );
+    let user = null;
+    for (const candidate of rows) {
+      if (await bcrypt.compare(password, candidate.password_hash)) {
+        user = candidate;
+        break;
+      }
     }
-
-    const isValid = await bcrypt.compare(password, user.password_hash);
-    if (!isValid) {
+    if (!user) {
       return recordFailure();
     }
 
