@@ -31,6 +31,9 @@ const PORT = process.env.PORT || 3000;
 // CORS 設定
 // ==========================================================
 const ALLOWED_ORIGINS = new Set([
+  // #3904: 本番の独自ドメイン
+  'https://item-journal.com',
+  'https://www.item-journal.com',
   'https://cross-border-ec-finder.vercel.app',
   'https://cross-border-ec-finder-6aemcolgg-fugaoyongren-1122s-projects.vercel.app',
   'http://localhost:5173',
