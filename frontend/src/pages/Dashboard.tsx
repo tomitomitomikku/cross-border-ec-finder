@@ -1706,6 +1706,10 @@ export default function Dashboard() {
                     {marketResult.priceRangeLow?.toLocaleString()}円 〜 {marketResult.priceRangeHigh?.toLocaleString()}円
                   </div>
                   <div className="text-xs text-ink/70">{marketResult.note || ''}</div>
+                  {/* FR-12（Redmine #3556）：価格帯はAIによる目安で、円換算や商品の状態は保証しない */}
+                  <p className="mt-2 border-t border-line pt-2 text-[11px] leading-relaxed text-ink/60">
+                    ※ 価格帯は AI が調べた目安です。商品の状態（新品・中古、付属品の有無など）や時期によって大きく変わります。海外の価格をもとにした場合、円への換算が正確でないことがあります。購入前に、各サイトで実際の価格を確かめてください。
+                  </p>
                 </div>
               )}
             </div>
