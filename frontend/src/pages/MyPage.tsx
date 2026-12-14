@@ -188,6 +188,8 @@ export default function MyPage() {
   }, [selectedGame, selectedDifficulty]);
 
   const handleDelete = async (id: number) => {
+    // #3845: 押し間違いで消さないよう、削除の前に確認する
+    if (!window.confirm('このお気に入りを削除しますか？')) return;
     try {
       const res = await fetch(`${API_BASE_URL}/api/favorites/${id}`, {
         method: 'DELETE',
