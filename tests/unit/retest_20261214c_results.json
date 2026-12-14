@@ -1,0 +1,49 @@
+{
+ "date": "2026-12-14",
+ "commit": "da6fecb",
+ "note": "PR #14 の確認（利用者のPC、DEV_MOCK=1）",
+ "AP-08": {
+  "pass": true,
+  "actual": "201文字→400、200文字→200"
+ },
+ "AP-09": {
+  "pass": true,
+  "actual": "空白だけ・複数指定→400 keywordが必要です"
+ },
+ "AP-35": {
+  "pass": true,
+  "actual": "201文字→400、数値・空白→400 textが必要です"
+ },
+ "AP-45": {
+  "pass": true,
+  "actual": "201文字→400"
+ },
+ "AP-57": {
+  "pass": true,
+  "actual": "不正な形式→400"
+ },
+ "AP-58": {
+  "pass": true,
+  "actual": "5・73文字・数値→400、24文字→200"
+ },
+ "AP-73": {
+  "pass": true,
+  "actual": "不正な値→400、失敗回数に数えない"
+ },
+ "AP-114": {
+  "pass": true,
+  "actual": "abc→400 IDが不正です"
+ },
+ "AP-115": {
+  "pass": true,
+  "actual": "0・99999999999→400"
+ },
+ "FE-78": {
+  "pass": true,
+  "actual": "新規登録で7文字は tooShort、8文字は可"
+ },
+ "FE-79": {
+  "pass": true,
+  "actual": "Vite の警告なし、Shippori Mincho 読み込み"
+ }
+}
