@@ -1,0 +1,67 @@
+{
+ "date": "2026-12-14",
+ "commit": "b4aaf69",
+ "note": "PR #8〜#11 の確認（利用者のPC、DEV_MOCK=1）",
+ "AP-95": {
+  "pass": true,
+  "actual": "{}→400 keywordが不正です、urlなし→400 URLが不正です"
+ },
+ "AP-96": {
+  "pass": true,
+  "actual": "javascript:alert(1)→400",
+  "redmine": "#3549"
+ },
+ "AP-97": {
+  "pass": true,
+  "actual": "keyword 201文字→400",
+  "redmine": "#3549"
+ },
+ "AP-135": {
+  "pass": true,
+  "actual": "score:null→400",
+  "redmine": "#3558"
+ },
+ "AP-137": {
+  "pass": true,
+  "actual": "score:\"\"→400、score:true→400",
+  "redmine": "#3558"
+ },
+ "BF-107": {
+  "pass": true,
+  "actual": "true,false,false,false,false"
+ },
+ "BF-108": {
+  "pass": true,
+  "actual": "javascript: と null を除外、型と値をそろえた"
+ },
+ "FE-63": {
+  "pass": true,
+  "actual": "ログアウト後 /dashboard・/mypage → /login、/ は公開",
+  "redmine": "#3547"
+ },
+ "FE-73": {
+  "pass": true,
+  "actual": "javascript: のリンク先は #",
+  "redmine": "#3549"
+ },
+ "FE-74": {
+  "pass": true,
+  "actual": "ヘルプに5項目",
+  "redmine": "#3559"
+ },
+ "FE-75": {
+  "pass": true,
+  "actual": "確認が出て、キャンセルで残り、OKで削除",
+  "redmine": "#3845"
+ },
+ "FE-76": {
+  "pass": true,
+  "actual": "登録済みの1件だけ最初から ♥",
+  "redmine": "#3846"
+ },
+ "FE-77": {
+  "pass": true,
+  "actual": "画面どうしの移動でも再確認され、ログアウト後は /login",
+  "redmine": "#3547"
+ }
+}
