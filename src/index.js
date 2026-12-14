@@ -451,6 +451,23 @@ async function applyObjectiveIndicators(results) {
 }
 
 // ---- FR-02 + FR-03 + FR-08 + FR-13: 意図判定・Web検索・信頼性判定 ----
+// #3549: AIの検索結果を検証して型をそろえる。URLが http・https でない項目は捨てる
+const VALID_TRUST = new Set(['trusted', 'unknown', 'risky']);
+const VALID_REGION = new Set(['domestic', 'overseas']);
+function sanitizeSmartResults(results) {
+  const toText = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  return results
+    .filter(r => r && typeof r === 'object' && isHttpUrl(r.url))
+    .map(r => ({
+      title: toText(r.title, 200) || r.url,
+      url: r.url,
+      snippet: toText(r.snippet, 500),
+      trust: VALID_TRUST.has(r.trust) ? r.trust : 'unknown',
+      trustReason: toText(r.trustReason, 300),
+      region: VALID_REGION.has(r.region) ? r.region : undefined
+    }));
+}
+
 app.post('/api/smart-search', async (req, res) => {
   const { text } = req.body;
   const scope = normalizeScope(req.body.scope);
@@ -526,6 +543,8 @@ ${scopeInstruction}
     const result = JSON.parse(jsonMatch[0]);
 
     if (Array.isArray(result.results)) {
+      // #3549: AIの応答の各項目を検証する。URLが http・https でないものは除き、型をそろえる
+      result.results = sanitizeSmartResults(result.results);
       if (scope === 'overseas') {
         result.results = result.results.filter(r => r.region !== 'domestic');
       } else if (scope === 'domestic') {
@@ -710,6 +729,22 @@ app.post('/api/logout', (req, res) => {
   });
 });
 
+// ---- 入力・URLの検証（#3549） ----
+const FAVORITE_KEYWORD_MAX = 200;
+const FAVORITE_URL_MAX = 2048;
+const FAVORITE_SITE_NAME_MAX = 200;
+
+// http: または https: の正しいURLのときだけ true
+function isHttpUrl(value) {
+  if (typeof value !== 'string') return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 app.post('/api/favorites', async (req, res) => {
   const userId = getAuthenticatedUserId(req);
   if (!userId) {
@@ -717,6 +752,18 @@ app.post('/api/favorites', async (req, res) => {
   }
 
   const { keyword, url, siteName } = req.body;
+
+  // #3549: 入力の検証。URLは http・https のみ（javascript: などを登録させない）
+  if (typeof keyword !== 'string' || !keyword.trim() || keyword.length > FAVORITE_KEYWORD_MAX) {
+    return res.status(400).json({ error: 'keywordが不正です' });
+  }
+  if (typeof url !== 'string' || url.length > FAVORITE_URL_MAX || !isHttpUrl(url)) {
+    return res.status(400).json({ error: 'URLが不正です（http・https のみ登録できます）' });
+  }
+  if (siteName !== undefined && siteName !== null &&
+      (typeof siteName !== 'string' || siteName.length > FAVORITE_SITE_NAME_MAX)) {
+    return res.status(400).json({ error: 'siteNameが不正です' });
+  }
 
   try {
     await query(
@@ -791,7 +838,10 @@ app.post('/api/minigame-scores', async (req, res) => {
   }
 
   const { gameId, difficulty = 'normal', score } = req.body;
-  const numericScore = Number(score);
+  // #3558: null・空文字・真偽値などは Number() で 0 や 1 になるため、数値か数字の文字列だけを受け付ける
+  const isNumericInput =
+    typeof score === 'number' || (typeof score === 'string' && score.trim() !== '');
+  const numericScore = isNumericInput ? Number(score) : NaN;
   if (
     !VALID_GAME_IDS.has(gameId) ||
     !VALID_DIFFICULTIES.has(difficulty) ||

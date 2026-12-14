@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { safeHref } from '../utils/url';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
@@ -371,7 +372,7 @@ export default function MyPage() {
           >
             <div className="flex min-w-0 flex-1 flex-col pr-2">
               <a
-                href={fav.url}
+                href={safeHref(fav.url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="break-all font-bold text-navy no-underline hover:text-stamp-red hover:underline"
