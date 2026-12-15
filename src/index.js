@@ -71,17 +71,7 @@ function listFromEnv(name) {
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
-
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  if (origin.startsWith('chrome-extension://')) return true;
-  if (/^https:\/\/cross-border-ec-finder(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
-    return true;
-  }
-  if (/^https:\/\/cross-border-ec-finder-[a-z0-9-]+-fugaoyongren-1122s-projects\.vercel\.app$/i.test(origin)) {
-    return true;
-  }
-  return false;
->>>>>>> 36f768f (Allow Vercel preview origin in CORS)
+  return ALLOWED_ORIGINS.has(origin);
 }
 
 app.use(cors({
