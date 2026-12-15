@@ -1,0 +1,128 @@
+[
+  {
+    "id": "SC-01",
+    "actual": "exit=1",
+    "pass": true,
+    "note": "本番（RENDER）で両方未設定なら起動しない"
+  },
+  {
+    "id": "SC-02",
+    "actual": "exit=1",
+    "pass": true,
+    "note": "本番で JWT_SECRET だけ未設定でも起動しない"
+  },
+  {
+    "id": "SC-03",
+    "actual": "exit=0",
+    "pass": true,
+    "note": "両方設定すれば起動する"
+  },
+  {
+    "id": "SC-10",
+    "actual": "415",
+    "pass": true,
+    "note": "フォーム形式のお気に入り登録は415"
+  },
+  {
+    "id": "SC-11",
+    "actual": "415",
+    "pass": true,
+    "note": "text/plain（単純リクエスト）は415"
+  },
+  {
+    "id": "SC-12",
+    "actual": "401",
+    "pass": true,
+    "note": "application/json なら認証の確認に進む（未ログインで401）"
+  },
+  {
+    "id": "SC-13",
+    "actual": "415",
+    "pass": true,
+    "note": "ヘッダーなしのDELETEは415"
+  },
+  {
+    "id": "SC-14",
+    "actual": "401",
+    "pass": true,
+    "note": "application/json のDELETEは認証の確認に進む（本文なしでも判定できる）"
+  },
+  {
+    "id": "SC-15",
+    "actual": "415",
+    "pass": true,
+    "note": "ヘッダーなしのログアウトは415"
+  },
+  {
+    "id": "SC-16",
+    "actual": "200",
+    "pass": true,
+    "note": "application/json のログアウトは200"
+  },
+  {
+    "id": "SC-17",
+    "actual": "401",
+    "pass": true,
+    "note": "charset 付きの application/json も受け付ける"
+  },
+  {
+    "id": "SC-18",
+    "actual": "415",
+    "pass": true,
+    "note": "スコア保存も text/plain は415"
+  },
+  {
+    "id": "SC-20",
+    "actual": "403",
+    "pass": true,
+    "note": "登録していない拡張機能のOriginは403"
+  },
+  {
+    "id": "SC-21",
+    "actual": "200",
+    "pass": true,
+    "note": "CHROME_EXTENSION_IDS の拡張機能は許可"
+  },
+  {
+    "id": "SC-22",
+    "actual": "403",
+    "pass": true,
+    "note": "第三者が作れる cross-border-ec-finder-*.vercel.app は403"
+  },
+  {
+    "id": "SC-23",
+    "actual": "200",
+    "pass": true,
+    "note": "本番の独自ドメインは許可"
+  },
+  {
+    "id": "SC-30",
+    "actual": "400,400,429 retryAfterSec=60",
+    "pass": true,
+    "note": "検索・相場チェック合わせて3回目は429（retryAfterSec 付き）"
+  },
+  {
+    "id": "SC-31",
+    "actual": "400,400,429",
+    "pass": true,
+    "note": "新規登録も上限を超えると429"
+  },
+  {
+    "id": "SC-32",
+    "actual": "200",
+    "pass": true,
+    "note": "/api/search（Claude APIを使わない）は制限しない"
+  },
+  {
+    "id": "SC-40",
+    "actual": "404",
+    "pass": true,
+    "note": "旧画面 mypage.html は配信しない"
+  },
+  {
+    "id": "SC-41",
+    "actual": "404",
+    "pass": true,
+    "note": "旧画面 search.html は配信しない"
+  }
+]
