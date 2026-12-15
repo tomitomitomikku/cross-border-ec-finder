@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+import { api } from '../api';
 
 function formatRemainingTime(seconds: number): string {
   if (seconds >= 60) {
@@ -38,33 +37,31 @@ export default function Login() {
 
     setMessage(null);
     setIsSubmitting(true);
-    const endpoint = isLoginMode ? '/api/login' : '/api/signup';
 
     try {
-      const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-        credentials: 'include' // セッションクッキーを確実に保持
-      });
-      const data = await res.json();
-
-      if (res.ok) {
-        if (isLoginMode) {
-          setRetryAfterSec(0);
-          navigate('/dashboard');
-        } else {
-          setMessage({ text: '登録できました。ログインしてください。', tone: 'success' });
-          setIsLoginMode(true);
-        }
+      if (isLoginMode) {
+        await api.login(email, password); // サーバーがセッションCookieを設定する（JWTは保存しない）
+        setRetryAfterSec(0);
+        navigate('/dashboard');
       } else {
-        if (isLoginMode && typeof data.retryAfterSec === 'number' && data.retryAfterSec > 0) {
-          setRetryAfterSec(data.retryAfterSec);
-        }
-        setMessage({ text: data.error || 'エラーが発生しました', tone: 'error' });
+        await api.signup(email, password);
+        setMessage({ text: '登録できました。ログインしてください。', tone: 'success' });
+        setIsLoginMode(true);
       }
-    } catch (err) {
-      setMessage({ text: '通信エラーが発生しました。', tone: 'error' });
+    } catch (err: any) {
+      // 429（ログインの試行回数の超過）の場合は、残り秒数でログインを止める
+      if (isLoginMode && typeof err?.data?.retryAfterSec === 'number' && err.data.retryAfterSec > 0) {
+        setRetryAfterSec(err.data.retryAfterSec);
+      }
+      // err.status がある場合はサーバーからのエラー、ない場合は通信失敗（err.timeout は時間切れ）
+      setMessage({
+        text: err?.status
+          ? (err.message || 'エラーが発生しました')
+          : err?.timeout
+            ? err.message
+            : '通信エラーが発生しました。',
+        tone: 'error'
+      });
     } finally {
       setIsSubmitting(false);
     }

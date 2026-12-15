@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../api';
 import { safeHref } from '../utils/url';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
 
 interface FavoriteItem {
   id: number;
@@ -121,17 +120,15 @@ export default function MyPage() {
   useEffect(() => {
     async function loadFavorites() {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/favorites`, {
-          credentials: 'include'
-        });
-        if (!res.ok) {
+        const data = await api.listFavorites();
+        setFavorites(Array.isArray(data) ? data : []);
+      } catch (err: any) {
+        if (err?.status) {
+          // サーバーが拒否した（未ログインなど）
           alert('ログインが必要です');
           navigate('/login');
           return;
         }
-        const data = await res.json();
-        setFavorites(data);
-      } catch (err) {
         console.error('通信エラー:', err);
       } finally {
         setLoading(false);
@@ -140,11 +137,8 @@ export default function MyPage() {
 
     async function loadMe() {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/me`, { credentials: 'include' });
-        if (res.ok) {
-          const data = await res.json();
-          setCurrentUserId(data.userId ?? null);
-        }
+        const data = await api.me();
+        setCurrentUserId(data.userId ?? null);
       } catch {
         // ignore
       }
@@ -160,16 +154,8 @@ export default function MyPage() {
     async function fetchRanking() {
       setRankingLoading(true);
       try {
-        const params = new URLSearchParams({
-          gameId: selectedGame,
-          difficulty: selectedDifficulty
-        });
-        const res = await fetch(
-          `${API_BASE_URL}/api/minigame-ranking?${params.toString()}`,
-          { credentials: 'include' }
-        );
-        if (res.ok && active) {
-          const data = await res.json();
+        const data = await api.miniGameRanking(selectedGame, selectedDifficulty);
+        if (active) {
           const list: RankingEntry[] = Array.isArray(data.ranking) ? data.ranking : [];
           const filtered = list.filter(
             (entry) => !entry.difficulty || entry.difficulty === selectedDifficulty
@@ -192,34 +178,25 @@ export default function MyPage() {
     // #3845: 押し間違いで消さないよう、削除の前に確認する
     if (!window.confirm('このお気に入りを削除しますか？')) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/favorites/${id}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' }, // サーバーは application/json 以外を415で拒否する（CSRF対策）
-        credentials: 'include'
-      });
-      if (res.ok) {
-        alert('お気に入りから削除しました');
-        setFavorites(prev => prev.filter(item => item.id !== id));
-      } else {
+      await api.deleteFavorite(id);
+      alert('お気に入りから削除しました');
+      setFavorites(prev => prev.filter(item => item.id !== id));
+    } catch (err: any) {
+      if (err?.status) {
         alert('削除に失敗しました');
+      } else {
+        console.error('通信エラー:', err);
       }
-    } catch (err) {
-      console.error('通信エラー:', err);
     }
   };
 
   const handleLogout = async () => {
     try {
-      await fetch(`${API_BASE_URL}/api/logout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, // サーバーは application/json 以外を415で拒否する（CSRF対策）
-        credentials: 'include'
-      });
-      navigate('/login');
+      await api.logout(); // サーバーがセッションを削除する
     } catch (err) {
       console.error('ログアウトエラー:', err);
-      navigate('/login');
     }
+    navigate('/login');
   };
 
   const activeDiffMeta = DIFFICULTY_META.find((d) => d.id === selectedDifficulty) || DIFFICULTY_META[0];
