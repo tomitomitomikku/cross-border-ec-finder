@@ -53,6 +53,7 @@ const ALLOWED_ORIGINS = new Set([
   'https://www.item-journal.com',
   'https://cross-border-ec-finder.vercel.app',
   'https://cross-border-ec-finder-6aemcolgg-fugaoyongren-1122s-projects.vercel.app',
+  'https://cross-border-ec-finder-b5gml0vqn-fugaoyongren-1122s-projects.vercel.app',
   'http://localhost:5173',
   'http://localhost:3000',
   ...listFromEnv('CORS_EXTRA_ORIGINS'),
@@ -70,7 +71,17 @@ function listFromEnv(name) {
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
-  return ALLOWED_ORIGINS.has(origin);
+
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  if (origin.startsWith('chrome-extension://')) return true;
+  if (/^https:\/\/cross-border-ec-finder(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
+    return true;
+  }
+  if (/^https:\/\/cross-border-ec-finder-[a-z0-9-]+-fugaoyongren-1122s-projects\.vercel\.app$/i.test(origin)) {
+    return true;
+  }
+  return false;
+>>>>>>> 36f768f (Allow Vercel preview origin in CORS)
 }
 
 app.use(cors({
