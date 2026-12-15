@@ -1,8 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../api';
 import { safeHref } from '../utils/url';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+// サーバーへ送る検索範囲。常に 'global'（国内外すべて取得）で固定する。
+// 国内／国外の絞り込みは画面側の regionFilter で行い、サーバーには送らない（Redmine #3557）
+const SEARCH_SCOPE = 'global';
+
 
 // --- 型定義 ---
 interface SmartItem {
@@ -135,12 +139,7 @@ async function recordMiniGameScore(gameId: MiniGameId, difficulty: DifficultyId,
   }
 
   try {
-    await fetch(`${API_BASE_URL}/api/minigame-scores`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ gameId, difficulty, score: cleanScore })
-    });
+    await api.submitMiniGameScore(gameId, difficulty, cleanScore);
   } catch {
     // ignore offline/unauthenticated
   }
@@ -1377,9 +1376,8 @@ export default function Dashboard() {
   useEffect(() => {
     async function fetchRate() {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/exchange-rate`);
-        const data = await res.json();
-        if (data && data.usdToJpy) {
+        const data = await api.exchangeRate();
+        if (data && typeof data.usdToJpy === 'number') {
           setExchangeRate(data.usdToJpy.toFixed(2));
         }
       } catch (err) {
@@ -1391,16 +1389,11 @@ export default function Dashboard() {
 
   const handleLogout = async () => {
     try {
-      await fetch(`${API_BASE_URL}/api/logout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, // サーバーは application/json 以外を415で拒否する（CSRF対策）
-        credentials: 'include'
-      });
-      navigate('/login');
+      await api.logout(); // サーバーがセッションを削除する
     } catch (err) {
       console.error('ログアウトエラー:', err);
-      navigate('/login');
     }
+    navigate('/login');
   };
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -1427,14 +1420,9 @@ export default function Dashboard() {
     const favoritesLoading = loadFavoritedUrls(); // #3846: 検索と並行して読み込む
 
     try {
-      const smartRes = await fetch(`${API_BASE_URL}/api/smart-search`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: keyword, scope: 'global' }),
-        credentials: 'include'
-      });
-      const smartData = await smartRes.json();
-      if (smartRes.ok && Array.isArray(smartData.results)) {
+      // 非2xx・通信失敗・時間切れ（240秒）の場合 api.smartSearch は例外を投げる
+      const smartData = await api.smartSearch(keyword, SEARCH_SCOPE);
+      if (Array.isArray(smartData.results)) {
         detectedIntent = smartData.intent || 'unknown';
         items = smartData.results;
       } else {
@@ -1445,12 +1433,9 @@ export default function Dashboard() {
     }
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/search?keyword=${encodeURIComponent(keyword)}&scope=global`, {
-        credentials: 'include'
-      });
-      const data = await res.json().catch(() => null);
-      // 非2xx、または error キーを含む応答は採用しない（#3544）
-      if (res.ok && data && typeof data === 'object' && !Array.isArray(data) && !('error' in data)) {
+      // 非2xx は例外になる。2xx でも error キーを含む応答は採用しない（#3544）
+      const data = await api.auctionUrls(keyword, SEARCH_SCOPE);
+      if (data && typeof data === 'object' && !Array.isArray(data) && !('error' in data)) {
         auctions = data;
       } else {
         auctions = {};
@@ -1478,16 +1463,14 @@ export default function Dashboard() {
     setMarketResult(null);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/market-price`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: keyword }),
-        credentials: 'include'
-      });
-      const data = await res.json();
+      const data = await api.marketPrice(keyword);
       setMarketResult(data);
-    } catch (err) {
-      setMarketResult({ sufficient: false, error: '相場の取得に失敗しました。' });
+    } catch (err: any) {
+      // サーバーのエラー（400・429・500など）はその文を、通信失敗・時間切れは api.js の文を表示する
+      setMarketResult({
+        sufficient: false,
+        error: err?.data?.message || err?.data?.error || (err?.timeout ? err.message : '相場の取得に失敗しました。')
+      });
     }
     setMarketLoading(false);
 
@@ -1499,9 +1482,7 @@ export default function Dashboard() {
   // #3846: 登録済みのお気に入りのURLを読み込み、検索結果の ♥ に反映する
   const loadFavoritedUrls = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/favorites`, { credentials: 'include' });
-      if (!res.ok) return; // 未ログイン（401）などは今の表示のまま
-      const rows = await res.json();
+      const rows = await api.listFavorites(); // 未ログイン（401）などは例外になり、今の表示のまま
       if (Array.isArray(rows)) {
         setFavoritedUrls(new Set(rows.map((row: { url: string }) => row.url)));
       }
@@ -1512,23 +1493,19 @@ export default function Dashboard() {
 
   const handleFavorite = async (url: string, siteName: string) => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/favorites`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keyword: searchedKeyword || keyword, url, siteName }),
-        credentials: 'include'
-      });
-      const data = await res.json();
-      if (res.ok || res.status === 409) {
+      // 検索した語を送る（未検索の場合のみ入力欄の値。#3844）
+      await api.addFavorite(searchedKeyword || keyword, url, siteName);
+      setFavoritedUrls(prev => new Set(prev).add(url));
+      alert('お気に入りに登録されました！');
+    } catch (err: any) {
+      if (err?.status === 409) {
+        // 登録済み（重複）の場合も登録済みとして表示する
         setFavoritedUrls(prev => new Set(prev).add(url));
-        if (res.ok) {
-          alert('お気に入りに登録されました！');
-        }
+      } else if (err?.status) {
+        alert(err.message || 'お気に入り登録に失敗しました');
       } else {
-        alert(data.error || 'お気に入り登録に失敗しました');
+        alert(err?.timeout ? err.message : '通信エラーが発生しました');
       }
-    } catch (err) {
-      alert('通信エラーが発生しました');
     }
   };
 
@@ -1622,8 +1599,14 @@ export default function Dashboard() {
         <button
           type="button"
           onClick={() => {
+            // 入力欄・検索結果・検索した語・相場の結果・通知をすべて初期状態に戻す（詳細設計書 6.2節）
             setKeyword('');
             setHasSearched(false);
+            setSmartItems([]);
+            setSmartError(false);
+            setAuctionUrls({});
+            setIntent('unknown');
+            setSearchedKeyword('');
             setMarketResult(null);
             setSearchDoneNotice(false);
             setMarketDoneNotice(false);
