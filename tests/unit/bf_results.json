@@ -13,9 +13,9 @@
  },
  {
   "id": "BF-03",
-  "actual": "true",
+  "actual": "false",
   "pass": true,
-  "note": ""
+  "note": "CHROME_EXTENSION_IDS に登録していない拡張機能は不許可（2026-12-15 変更。登録した拡張機能の許可は SC-21）"
  },
  {
   "id": "BF-04",
@@ -25,9 +25,9 @@
  },
  {
   "id": "BF-05",
-  "actual": "true",
+  "actual": "false",
   "pass": true,
-  "note": ""
+  "note": "一覧にないVercelのURLは不許可（2026-12-15 変更。CORS_EXTRA_ORIGINS で追加する）"
  },
  {
   "id": "BF-06",
@@ -51,7 +51,7 @@
   "id": "BF-10",
   "actual": "userId=1, exp-iat=604800",
   "pass": true,
-  "note": "TOKEN:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImlhdCI6MTc5Njc4MDY4MCwiZXhwIjoxNzk3Mzg1NDgwfQ.yuhr-3UMad3MBo1wxixHGch06KVnVQpyCMV0QpVLc4Y"
+  "note": "TOKEN:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImlhdCI6MTc5NzI5NzUxNiwiZXhwIjoxNzk3OTAyMzE2fQ.dMqD4OtVSgocNojx-g8n9xRTjYBwCMue8N2yuCWUPwQ"
  },
  {
   "id": "BF-11",

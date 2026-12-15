@@ -194,6 +194,7 @@ export default function MyPage() {
     try {
       const res = await fetch(`${API_BASE_URL}/api/favorites/${id}`, {
         method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' }, // サーバーは application/json 以外を415で拒否する（CSRF対策）
         credentials: 'include'
       });
       if (res.ok) {
@@ -211,6 +212,7 @@ export default function MyPage() {
     try {
       await fetch(`${API_BASE_URL}/api/logout`, {
         method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, // サーバーは application/json 以外を415で拒否する（CSRF対策）
         credentials: 'include'
       });
       navigate('/login');

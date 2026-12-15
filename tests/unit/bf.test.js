@@ -12,9 +12,9 @@ async function main() {
   const o = (x) => M.isAllowedOrigin(x);
   rec('BF-01', fmt(o(undefined)), o(undefined) === true);
   rec('BF-02', fmt(o('http://localhost:5173')), o('http://localhost:5173') === true);
-  rec('BF-03', fmt(o('chrome-extension://abcdefghij')), o('chrome-extension://abcdefghij') === true);
+  rec('BF-03', fmt(o('chrome-extension://abcdefghij')), o('chrome-extension://abcdefghij') === false, 'CHROME_EXTENSION_IDS に登録していない拡張機能は不許可（2026-12-15 変更。登録した拡張機能の許可は SC-21）');
   rec('BF-04', fmt(o('https://cross-border-ec-finder.vercel.app')), o('https://cross-border-ec-finder.vercel.app') === true);
-  rec('BF-05', fmt(o('https://cross-border-ec-finder-abc123.vercel.app')), o('https://cross-border-ec-finder-abc123.vercel.app') === true);
+  rec('BF-05', fmt(o('https://cross-border-ec-finder-abc123.vercel.app')), o('https://cross-border-ec-finder-abc123.vercel.app') === false, '一覧にないVercelのURLは不許可（2026-12-15 変更。CORS_EXTRA_ORIGINS で追加する）');
   rec('BF-06', fmt(o('https://evil.example.com')), o('https://evil.example.com') === false);
   rec('BF-07', fmt(o('https://cross-border-ec-finder.vercel.app.evil.com')), o('https://cross-border-ec-finder.vercel.app.evil.com') === false);
   rec('BF-08', fmt(o('http://cross-border-ec-finder.vercel.app')), o('http://cross-border-ec-finder.vercel.app') === false);

@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { pool, query, initDatabase } = require('./db');
 const Anthropic = require('@anthropic-ai/sdk');
+const { rateLimit } = require('express-rate-limit');
 
 // ==========================================================
 // 設定(.env で切り替えられます。どれも省略できます)
@@ -16,7 +17,19 @@ const DEV_MOCK = process.env.DEV_MOCK === '1';
 const cacheMinutesSetting = Number(process.env.CACHE_MINUTES ?? 60);
 const CACHE_MINUTES = Number.isFinite(cacheMinutesSetting) ? cacheMinutesSetting : 60;
 const WEB_SEARCH_MAX_USES = Number(process.env.WEB_SEARCH_MAX_USES) || 3;
-const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || 'kari-no-himitsu-kagi';
+const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
+
+// 秘密鍵（基本設計書 7.1節）。本番で未設定なら起動しない。
+// ソースは公開されているため、固定文字列のまま本番で動くと、誰でもセッションやJWTを偽造できる。
+const DEV_FALLBACK_SECRET = 'kari-no-himitsu-kagi';
+if (isProduction) {
+  const missing = ['SESSION_SECRET', 'JWT_SECRET'].filter((name) => !process.env[name]);
+  if (missing.length > 0) {
+    throw new Error(`本番環境では環境変数 ${missing.join('・')} の設定が必要です（固定文字列へのフォールバックは開発時のみ）`);
+  }
+}
+const SESSION_SECRET = process.env.SESSION_SECRET || DEV_FALLBACK_SECRET;
+const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || DEV_FALLBACK_SECRET;
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -30,6 +43,10 @@ const PORT = process.env.PORT || 3000;
 // ==========================================================
 // CORS 設定
 // ==========================================================
+// 許可するOriginは完全一致のみ（基本設計書 7.2節）。
+// 以前は「cross-border-ec-finder-」で始まる vercel.app のURLをすべて許可していたが、
+// 第三者が同じ名前で始まるプロジェクトを作るとそのURLも通ってしまうため、やめた。
+// VercelのPreview URLを使うときは、環境変数 CORS_EXTRA_ORIGINS にカンマ区切りで追加する。
 const ALLOWED_ORIGINS = new Set([
   // #3904: 本番の独自ドメイン
   'https://item-journal.com',
@@ -38,16 +55,22 @@ const ALLOWED_ORIGINS = new Set([
   'https://cross-border-ec-finder-6aemcolgg-fugaoyongren-1122s-projects.vercel.app',
   'http://localhost:5173',
   'http://localhost:3000',
+  ...listFromEnv('CORS_EXTRA_ORIGINS'),
+  // Chrome拡張機能は拡張機能IDとの完全一致のみ（前方一致だと無関係な拡張機能も通る）
+  ...listFromEnv('CHROME_EXTENSION_IDS').map((id) => `chrome-extension://${id}`),
 ]);
+
+// 環境変数のカンマ区切りの値を配列にする
+function listFromEnv(name) {
+  return (process.env[name] || '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
 
 function isAllowedOrigin(origin) {
   if (!origin) return true;
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  if (origin.startsWith('chrome-extension://')) return true;
-  if (/^https:\/\/cross-border-ec-finder(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)) {
-    return true;
-  }
-  return false;
+  return ALLOWED_ORIGINS.has(origin);
 }
 
 app.use(cors({
@@ -62,7 +85,7 @@ app.use(cors({
 }));
 
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// CSRF対策（基本設計書 7.2.1節）：フォーム形式（urlencoded）の本文は受け付けない
 
 // #3842: Express 5 では本文なしのリクエストで req.body が undefined になる。
 // 各APIの分割代入で TypeError にならないよう、空オブジェクトにそろえる。
@@ -73,15 +96,13 @@ app.use((req, res, next) => {
   next();
 });
 
-const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.RENDER);
-
 app.use(session({
   store: new pgSession({
     pool,
     tableName: 'session',
     createTableIfMissing: true
   }),
-  secret: process.env.SESSION_SECRET || 'kari-no-himitsu-kagi',
+  secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   proxy: true,
@@ -93,7 +114,61 @@ app.use(session({
   }
 }));
 
-app.use(express.static('public'));
+// 旧画面（src/public/）はReact版に置き換え済みのため配信しない（基本設計書 7.5節）
+
+// ==========================================================
+// CSRF対策：ログイン後の状態を変えるAPIは Content-Type: application/json のみ受け付ける（基本設計書 7.2.1節）
+// application/json はブラウザが事前確認（プリフライト）を行うため、許可していないOriginからは送られない。
+// DELETE など本文がないリクエストも、ヘッダーで判定する（req.is は本文がないと判定できないため使わない）
+// ==========================================================
+function requireJsonContentType(req, res, next) {
+  const mediaType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (mediaType !== 'application/json') {
+    return res.status(415).json({ error: 'Content-Type は application/json にしてください' });
+  }
+  next();
+}
+
+// ==========================================================
+// リクエスト数の制限（基本設計書 7.7節）。IPアドレスごと。記録はメモリ上で、再起動で消える
+// ==========================================================
+function envInt(name, fallback) {
+  const value = Number(process.env[name]);
+  return Number.isInteger(value) && value > 0 ? value : fallback;
+}
+
+function makeLimiter({ windowMs, limit, skip }) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip,
+    handler: (req, res, next, options) => {
+      const resetTime = req.rateLimit && req.rateLimit.resetTime;
+      const retryAfterSec = resetTime
+        ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+        : Math.ceil(options.windowMs / 1000);
+      res.status(429).json({ error: 'リクエストが多すぎます。しばらくしてからお試しください', retryAfterSec });
+    }
+  });
+}
+
+// 検索・相場チェックは合わせて数える（同じ limiter を両方に付ける）。ダミーモードでは制限しない
+const aiLimiterPerMinute = makeLimiter({
+  windowMs: 60 * 1000,
+  limit: envInt('RATE_LIMIT_AI_PER_MINUTE', 5),
+  skip: () => DEV_MOCK
+});
+const aiLimiterPerHour = makeLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: envInt('RATE_LIMIT_AI_PER_HOUR', 30),
+  skip: () => DEV_MOCK
+});
+const signupLimiter = makeLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: envInt('RATE_LIMIT_SIGNUP_PER_HOUR', 5)
+});
 
 // ==========================================================
 // JWT トークン認証ヘルパー
@@ -433,7 +508,10 @@ async function analyzeDomain(url) {
   let strong = false;
   let weak = 0;
 
-  const ageDays = await fetchDomainAgeDays(domain);
+  // RDAPへ渡すのは、英数字・ハイフン・ドットだけのドメイン名に限る。IPアドレスの形は問い合わせない（基本設計書 7.4節）。
+  // 問い合わせない場合は ageDays=null となり、ほかの指標だけで評価する
+  const isQueryableDomain = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) && !/^[0-9.]+$/.test(domain);
+  const ageDays = isQueryableDomain ? await fetchDomainAgeDays(domain) : null;
   if (ageDays !== null) {
     if (ageDays < 90) {
       evidence.push(`ドメイン(${domain})の登録から${ageDays}日と新しい`);
@@ -490,7 +568,7 @@ function sanitizeSmartResults(results) {
     }));
 }
 
-app.post('/api/smart-search', async (req, res) => {
+app.post('/api/smart-search', aiLimiterPerMinute, aiLimiterPerHour, async (req, res) => {
   const { text } = req.body;
   const scope = normalizeScope(req.body.scope);
   const textError = searchTextError(text, 'text');
@@ -586,7 +664,7 @@ ${scopeInstruction}
 });
 
 // ---- FR-12: 相場チェック ----
-app.post('/api/market-price', async (req, res) => {
+app.post('/api/market-price', aiLimiterPerMinute, aiLimiterPerHour, async (req, res) => {
   const { text } = req.body;
   const textError = searchTextError(text, 'text');
   if (textError) {
@@ -650,7 +728,7 @@ app.post('/api/market-price', async (req, res) => {
 });
 
 // ---- 認証・お気に入り等（PostgreSQL + JWT） ----
-app.post('/api/signup', async (req, res) => {
+app.post('/api/signup', signupLimiter, async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'メールアドレスとパスワードが必要です' });
@@ -774,7 +852,7 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-app.post('/api/logout', (req, res) => {
+app.post('/api/logout', requireJsonContentType, (req, res) => {
   req.session.destroy(() => {
     res.json({ message: 'ログアウトしました' });
   });
@@ -796,7 +874,7 @@ function isHttpUrl(value) {
   }
 }
 
-app.post('/api/favorites', async (req, res) => {
+app.post('/api/favorites', requireJsonContentType, async (req, res) => {
   const userId = getAuthenticatedUserId(req);
   if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
@@ -849,7 +927,7 @@ app.get('/api/favorites', async (req, res) => {
   }
 });
 
-app.delete('/api/favorites/:id', async (req, res) => {
+app.delete('/api/favorites/:id', requireJsonContentType, async (req, res) => {
   const userId = getAuthenticatedUserId(req);
   if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
@@ -886,7 +964,7 @@ function isBetterScore(gameId, candidate, currentBest) {
   return candidate > currentBest;
 }
 
-app.post('/api/minigame-scores', async (req, res) => {
+app.post('/api/minigame-scores', requireJsonContentType, async (req, res) => {
   const userId = getAuthenticatedUserId(req);
   if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
