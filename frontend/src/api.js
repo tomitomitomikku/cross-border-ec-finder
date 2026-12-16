@@ -76,10 +76,8 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  // 登録用（signup と register の両方で動くようにする）
+  // 新規登録（呼び出し側は signup に統一。旧 register は削除）
   signup: (email, password) =>
-    request('/signup', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  register: (email, password) =>
     request('/signup', { method: 'POST', body: JSON.stringify({ email, password }) }),
 
   // サーバーがセッションCookieを設定する。応答の token は保存しない

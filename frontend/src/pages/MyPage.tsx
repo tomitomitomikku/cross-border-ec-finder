@@ -109,6 +109,7 @@ export default function MyPage() {
   const navigate = useNavigate();
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [favoritesError, setFavoritesError] = useState<string>('');
 
   const [localBestMap, setLocalBestMap] = useState<BestScoreMapV2>(() => readLocalBestV2());
   const [selectedGame, setSelectedGame] = useState<MiniGameId>('battle');
@@ -123,13 +124,19 @@ export default function MyPage() {
         const data = await api.listFavorites();
         setFavorites(Array.isArray(data) ? data : []);
       } catch (err: any) {
-        if (err?.status) {
-          // サーバーが拒否した（未ログインなど）
+        if (err?.status === 401) {
+          // 未ログイン（セッション切れ）のときだけログイン画面へ
           alert('ログインが必要です');
           navigate('/login');
           return;
         }
-        console.error('通信エラー:', err);
+        // 500 など 401 以外のエラー・通信失敗・時間切れはこの画面でエラーを表示する
+        console.error('お気に入りの取得に失敗しました:', err);
+        setFavoritesError(
+          err?.status
+            ? `お気に入りを読み込めませんでした（${err.status}）。時間をおいて再度お試しください。`
+            : 'お気に入りを読み込めませんでした。通信状況を確認してください。'
+        );
       } finally {
         setLoading(false);
       }
@@ -138,7 +145,7 @@ export default function MyPage() {
     async function loadMe() {
       try {
         const data = await api.me();
-        setCurrentUserId(data.userId ?? null);
+        setCurrentUserId(typeof data?.userId === 'number' ? data.userId : null);
       } catch {
         // ignore
       }
@@ -309,7 +316,7 @@ export default function MyPage() {
               const isMe = currentUserId !== null && entry.userId === currentUserId;
               return (
                 <div
-                  key={`${entry.userId}-${entry.rank}`}
+                  key={`${selectedGame}-${selectedDifficulty}-${entry.userId}-${entry.rank}`}
                   className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs ${
                     isMe
                       ? 'border-stamp-red bg-amber-100/80'
@@ -339,7 +346,11 @@ export default function MyPage() {
 
       {loading && <p className="text-xs text-ink/70">読み込み中...</p>}
 
-      {!loading && favorites.length === 0 && (
+      {!loading && favoritesError && (
+        <p className="text-xs font-bold text-stamp-red">{favoritesError}</p>
+      )}
+
+      {!loading && !favoritesError && favorites.length === 0 && (
         <p className="text-xs text-ink/70">まだお気に入りがありません。</p>
       )}
 

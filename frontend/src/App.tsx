@@ -75,7 +75,7 @@ export default function App() {
             path="/dashboard"
             element={<RequireAuth><Dashboard /></RequireAuth>}
           />
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
