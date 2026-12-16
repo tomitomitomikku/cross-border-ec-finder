@@ -17,7 +17,7 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
     if (onBack) {
       onBack();
     } else {
-      navigate('/dashboard');
+      navigate('/');
     }
   };
 

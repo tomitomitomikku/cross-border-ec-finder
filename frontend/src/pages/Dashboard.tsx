@@ -32,6 +32,9 @@ interface MarketPriceResult {
   note?: string;
 }
 
+// 検索語の上限（サーバーの searchTextError と同じ 200 文字。指摘事項_17 ERR-05）
+const SEARCH_TEXT_MAX = 200;
+
 const MARKET_FALLBACK_MESSAGE = '相場情報を取得できませんでした。';
 
 const optionalString = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
@@ -1392,6 +1395,12 @@ export default function Dashboard() {
   const navigate = useNavigate();
 
   const [viewMode, setViewMode] = useState<'search' | 'game'>('search');
+  // 非同期の検索・相場チェックの終わりで「いまの画面」を判定するための ref（指摘事項_17 ERR-01）。
+  // state の viewMode は関数を呼んだ時点の値のままなので、待ち時間中にミニゲームへ切り替えても通知が出なかった
+  const viewModeRef = useRef<'search' | 'game'>(viewMode);
+  viewModeRef.current = viewMode;
+  // ログイン状態（指摘事項_17 CON-05）。null は確認中。トップ（/）は未ログインでも開けるため、ボタンを出し分ける
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [searchDoneNotice, setSearchDoneNotice] = useState<boolean>(false);
   const [marketDoneNotice, setMarketDoneNotice] = useState<boolean>(false);
 
@@ -1401,6 +1410,8 @@ export default function Dashboard() {
 
   const [smartItems, setSmartItems] = useState<SmartItem[]>([]);
   const [smartError, setSmartError] = useState<boolean>(false);
+  // 検索に失敗したときの案内。400・429 はサーバーの文をそのまま出す（入力の誤りを「通信状況」のせいにしない）
+  const [smartErrorMessage, setSmartErrorMessage] = useState<string>('');
   const [auctionUrls, setAuctionUrls] = useState<Record<string, string>>({});
   const [intent, setIntent] = useState<string>('unknown');
 
@@ -1416,6 +1427,14 @@ export default function Dashboard() {
   const [searchedKeyword, setSearchedKeyword] = useState<string>('');
   // 検索リクエストの通し番号。最新の番号と一致しない応答は捨てる（リセット時も進めて無効化する）
   const searchRequestIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    api.me()
+      .then((data: any) => { if (active) setIsLoggedIn(typeof data?.userId === 'number'); })
+      .catch(() => { if (active) setIsLoggedIn(false); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     async function fetchRate() {
@@ -1459,6 +1478,7 @@ export default function Dashboard() {
     setSearchDoneNotice(false);
     setSmartItems([]);
     setSmartError(false);
+    setSmartErrorMessage('');
     setAuctionUrls({});
     setMarketResult(null);
 
@@ -1477,9 +1497,12 @@ export default function Dashboard() {
       } else {
         setSmartError(true);
       }
-    } catch (err) {
+    } catch (err: any) {
       if (!isLatest()) return;
       setSmartError(true);
+      if ((err?.status === 400 || err?.status === 429) && typeof err?.data?.error === 'string') {
+        setSmartErrorMessage(err.data.error);
+      }
     }
     if (!isLatest()) return;
 
@@ -1499,12 +1522,15 @@ export default function Dashboard() {
     setIntent(detectedIntent);
     setSmartItems(items);
     setAuctionUrls(auctions);
-    await favoritesLoading;
+    // AI検索の結果があるときだけ、♥ の反映を待つ（失敗時は「過去の相場」のリンクだけを先に出す。指摘事項_17 ERR-06）
+    if (items.length > 0) {
+      await favoritesLoading;
+    }
     if (!isLatest()) return;
     setLoading(false);
     setActiveTab(detectedIntent === 'auction' ? 'panelAuction' : 'panelCurrent');
 
-    if (viewMode === 'game') {
+    if (viewModeRef.current === 'game') {
       setSearchDoneNotice(true);
     }
   };
@@ -1527,7 +1553,7 @@ export default function Dashboard() {
     }
     setMarketLoading(false);
 
-    if (viewMode === 'game') {
+    if (viewModeRef.current === 'game') {
       setMarketDoneNotice(true);
     }
   };
@@ -1571,6 +1597,39 @@ export default function Dashboard() {
   const overseasShown = visibleSmartItems.some(item => item.region === 'overseas');
   const auctionKeys = Object.keys(auctionUrls).filter(key => matchesFilter(OVERSEAS_SITE_KEYS.includes(key)));
 
+  const renderAuctionLinks = (keys: string[]) =>
+    keys.map((key) => {
+      const siteName = siteNames[key] || key;
+      const url = auctionUrls[key];
+      const isFav = favoritedUrls.has(url);
+      return (
+        <div
+          key={key}
+          className="mb-2.5 flex items-center justify-between gap-3 rounded-lg border border-line bg-white p-3.5 shadow-xs transition hover:border-navy/50"
+        >
+          <a
+            href={safeHref(url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-bold text-navy no-underline hover:text-stamp-red hover:underline"
+          >
+            {siteName} で見る
+          </a>
+          <button
+            type="button"
+            onClick={() => handleFavorite(url, siteName)}
+            disabled={isFav}
+            className={`cursor-pointer border-0 bg-transparent text-2xl leading-none transition ${
+              isFav ? 'text-stamp-red' : 'text-line hover:text-stamp-red'
+            }`}
+          >
+            {isFav ? '♥' : '♡'}
+          </button>
+        </div>
+      );
+
+    });
+
   return (
     <div className="mx-auto my-6 max-w-[900px] px-4 py-3 text-ink">
       <nav className="mb-5 flex flex-wrap items-center justify-end gap-3 border-b border-line pb-3 text-sm">
@@ -1607,13 +1666,24 @@ export default function Dashboard() {
         >
           ヘルプ
         </button>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="cursor-pointer rounded-md border-0 bg-stamp-red px-3 py-1 text-xs font-bold text-paper transition hover:opacity-90"
-        >
-          ログアウト
-        </button>
+        {isLoggedIn === true && (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="cursor-pointer rounded-md border-0 bg-stamp-red px-3 py-1 text-xs font-bold text-paper transition hover:opacity-90"
+          >
+            ログアウト
+          </button>
+        )}
+        {isLoggedIn === false && (
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            className="cursor-pointer rounded-md border-0 bg-navy px-3 py-1 text-xs font-bold text-paper transition hover:opacity-90"
+          >
+            ログイン
+          </button>
+        )}
       </nav>
 
       <h1 className="mb-3 border-b-2 border-navy pb-2 text-2xl font-bold text-navy">
@@ -1631,6 +1701,7 @@ export default function Dashboard() {
           type="text"
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
+          maxLength={SEARCH_TEXT_MAX}
           placeholder="例: ナイキの限定スニーカーが欲しい"
           className="min-w-[240px] flex-1 rounded-md border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:border-navy focus:outline-none"
         />
@@ -1659,6 +1730,7 @@ export default function Dashboard() {
             setHasSearched(false);
             setSmartItems([]);
             setSmartError(false);
+            setSmartErrorMessage('');
             setAuctionUrls({});
             setIntent('unknown');
             setSearchedKeyword('');
@@ -1769,7 +1841,7 @@ export default function Dashboard() {
             >
               <p className="text-sm font-bold text-stamp-red">検索に失敗しました。</p>
               <p className="mt-1 text-xs text-ink/70">
-                通信状況を確認して、しばらくしてからもう一度お試しください。
+                {smartErrorMessage || '通信状況を確認して、しばらくしてからもう一度お試しください。'}
               </p>
               <button
                 type="button"
@@ -1778,6 +1850,14 @@ export default function Dashboard() {
               >
                 もう一度検索する
               </button>
+            </div>
+          )}
+
+          {/* 指摘事項_17 ERR-06：AI検索に失敗しても、各サイトの検索リンク（過去の相場）は表示する */}
+          {hasSearched && !loading && smartError && Object.keys(auctionUrls).length > 0 && (
+            <div className="mb-4">
+              <p className="mb-2 text-xs text-ink/70">各サイトの検索結果（過去の相場）は、こちらから確認できます。</p>
+              {renderAuctionLinks(Object.keys(auctionUrls))}
             </div>
           )}
 
@@ -1922,36 +2002,7 @@ export default function Dashboard() {
                   {auctionKeys.length === 0 ? (
                     <p className="text-sm text-ink/70">該当するサイトはありません。</p>
                   ) : (
-                    auctionKeys.map((key) => {
-                      const siteName = siteNames[key] || key;
-                      const url = auctionUrls[key];
-                      const isFav = favoritedUrls.has(url);
-                      return (
-                        <div
-                          key={key}
-                          className="mb-2.5 flex items-center justify-between gap-3 rounded-lg border border-line bg-white p-3.5 shadow-xs transition hover:border-navy/50"
-                        >
-                          <a
-                            href={safeHref(url)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-sm font-bold text-navy no-underline hover:text-stamp-red hover:underline"
-                          >
-                            {siteName} で見る
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => handleFavorite(url, siteName)}
-                            disabled={isFav}
-                            className={`cursor-pointer border-0 bg-transparent text-2xl leading-none transition ${
-                              isFav ? 'text-stamp-red' : 'text-line hover:text-stamp-red'
-                            }`}
-                          >
-                            {isFav ? '♥' : '♡'}
-                          </button>
-                        </div>
-                      );
-                    })
+                    renderAuctionLinks(auctionKeys)
                   )}
                 </div>
               )}

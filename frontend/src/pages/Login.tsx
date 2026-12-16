@@ -19,16 +19,18 @@ export default function Login() {
   const [retryAfterSec, setRetryAfterSec] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  // ロック中の残り秒数を1秒ごとに減らす
+  // ロック中の残り秒数を1秒ごとに減らす。
+  // 依存は「数えているかどうか」だけにし、毎秒タイマーを作り直さない（指摘事項_17 ERR-05）
+  const isCountingDown = retryAfterSec > 0;
   useEffect(() => {
-    if (retryAfterSec <= 0) return;
+    if (!isCountingDown) return;
 
     const timer = window.setInterval(() => {
       setRetryAfterSec((prev) => (prev > 1 ? prev - 1 : 0));
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [retryAfterSec]);
+  }, [isCountingDown]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,7 +147,7 @@ export default function Login() {
               アカウントをお持ちでない方は{' '}
               <button
                 type="button"
-                onClick={() => { setIsLoginMode(false); setMessage(null); setRetryAfterSec(0); }}
+                onClick={() => { setIsLoginMode(false); setMessage(null); /* 制限の残り時間は消さない（新規登録から戻っても続く） */ }}
                 className="cursor-pointer border-0 bg-transparent p-0 font-bold text-navy underline underline-offset-4 transition hover:text-stamp-red"
               >
                 新規登録

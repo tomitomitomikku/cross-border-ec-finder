@@ -16,8 +16,8 @@ type DifficultyId = 'normal' | 'hard' | 'veryhard' | 'ex';
 
 interface RankingEntry {
   rank: number;
-  userId: number;
-  displayName: string;
+  displayName: string; // 匿名名（Player-xxxxxx）。メールアドレス由来の名前は返らない（指摘事項_17 SEC-01）
+  isMe?: boolean;      // 自分の記録か（サーバーがセッションで判定する。userId は返らない）
   score: number;
   difficulty?: DifficultyId;
   updatedAt: string;
@@ -118,7 +118,6 @@ export default function MyPage() {
   const [rankingLoading, setRankingLoading] = useState<boolean>(false);
   // ランキングを取得できなかったときの案内（「まだ登録スコアがない」と区別して表示する）
   const [rankingError, setRankingError] = useState<string>('');
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 
   useEffect(() => {
     async function loadFavorites() {
@@ -144,18 +143,9 @@ export default function MyPage() {
       }
     }
 
-    async function loadMe() {
-      try {
-        const data = await api.me();
-        setCurrentUserId(typeof data?.userId === 'number' ? data.userId : null);
-      } catch {
-        // ignore
-      }
-    }
 
     setLocalBestMap(readLocalBestV2());
     void loadFavorites();
-    void loadMe();
   }, [navigate]);
 
   useEffect(() => {
@@ -326,10 +316,10 @@ export default function MyPage() {
         ) : (
           <div className="flex flex-col gap-1.5">
             {ranking.map((entry) => {
-              const isMe = currentUserId !== null && entry.userId === currentUserId;
+              const isMe = entry.isMe === true;
               return (
                 <div
-                  key={`${selectedGame}-${selectedDifficulty}-${entry.userId}-${entry.rank}`}
+                  key={`${selectedGame}-${selectedDifficulty}-${entry.rank}`}
                   className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs ${
                     isMe
                       ? 'border-stamp-red bg-amber-100/80'
