@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter, Routes, Route, Navigate, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { api } from './api';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import MyPage from './pages/MyPage';
 import Help from './pages/Help';
 import { PrivacyPolicy } from './pages/PrivacyPolicy';
+
+// ルーターの切り替え（詳細設計書 5.2節、基本設計書 9.2節）。
+// 拡張機能（chrome-extension://）のポップアップは URL が popup.html のまま変わらないため MemoryRouter、
+// Web版は URL・戻る・進むが使える BrowserRouter（Vercel のリロード対策は vercel.json の rewrite）
+const Router = window.location.protocol === 'chrome-extension:' ? MemoryRouter : BrowserRouter;
 
 // 認証ガード（Redmine #3547）：/api/me でログイン状態を確認し、未ログインなら /login へ移動する。
 // /mypage と /dashboard の間を移動したときは同じガードが使い回されるため、パスが変わるたびに確認し直す
@@ -58,7 +63,7 @@ function LayoutWithAd() {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         {/* ログイン画面（広告なし） */}
         <Route path="/login" element={<Login />} />
@@ -80,6 +85,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }
