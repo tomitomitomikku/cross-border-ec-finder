@@ -1190,6 +1190,23 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: 'サーバーでエラーが発生しました', detail: String(err && err.message) });
 });
 
+// ---- プロセスレベルのエラー処理 ----
+// どこでも捕まえられなかった例外・Promise の拒否を、時刻と種類つきでログに残す。
+// 状態が壊れたまま動き続けないよう、ログを出したあとは終了する（Node の既定の動作と同じ）。
+// Render は終了したプロセスを自動で再起動する。
+function logFatal(kind, reason) {
+  const detail = reason instanceof Error ? (reason.stack || reason.message) : String(reason);
+  console.error(`[fatal] ${new Date().toISOString()} ${kind}: ${detail}`);
+}
+process.on('unhandledRejection', (reason) => {
+  logFatal('unhandledRejection', reason);
+  process.exit(1);
+});
+process.on('uncaughtException', (err, origin) => {
+  logFatal(`uncaughtException (${origin})`, err);
+  process.exit(1);
+});
+
 initDatabase()
   .then(() => {
     app.listen(PORT, () => {

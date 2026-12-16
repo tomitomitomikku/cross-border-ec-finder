@@ -116,6 +116,8 @@ export default function MyPage() {
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>('normal');
   const [ranking, setRanking] = useState<RankingEntry[]>([]);
   const [rankingLoading, setRankingLoading] = useState<boolean>(false);
+  // ランキングを取得できなかったときの案内（「まだ登録スコアがない」と区別して表示する）
+  const [rankingError, setRankingError] = useState<string>('');
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -160,6 +162,7 @@ export default function MyPage() {
     let active = true;
     async function fetchRanking() {
       setRankingLoading(true);
+      setRankingError('');
       try {
         const data = await api.miniGameRanking(selectedGame, selectedDifficulty);
         if (active) {
@@ -169,8 +172,16 @@ export default function MyPage() {
           );
           setRanking(filtered);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('ランキング取得エラー:', err);
+        if (active) {
+          setRanking([]);
+          setRankingError(
+            err?.status
+              ? `ランキングを読み込めませんでした（${err.status}）。時間をおいて再度お試しください。`
+              : 'ランキングを読み込めませんでした。通信状況を確認してください。'
+          );
+        }
       } finally {
         if (active) setRankingLoading(false);
       }
@@ -306,6 +317,8 @@ export default function MyPage() {
 
         {rankingLoading ? (
           <p className="m-0 text-xs text-ink/70">ランキングを読み込み中...</p>
+        ) : rankingError ? (
+          <p className="m-0 text-xs font-bold text-stamp-red">{rankingError}</p>
         ) : ranking.length === 0 ? (
           <p className="m-0 text-xs text-ink/70">
             {activeDiffMeta.label} の登録スコアはまだありません。
