@@ -32,6 +32,31 @@ interface MarketPriceResult {
   note?: string;
 }
 
+const MARKET_FALLBACK_MESSAGE = '相場情報を取得できませんでした。';
+
+const optionalString = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+const optionalNumber = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+
+/** API応答を MarketPriceResult に正規化する。オブジェクトでない・sufficient が真偽値でない応答は「取得失敗」として扱う */
+function toMarketPriceResult(data: unknown): MarketPriceResult {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return { sufficient: false, error: MARKET_FALLBACK_MESSAGE };
+  }
+  const d = data as Record<string, unknown>;
+  return {
+    sufficient: d.sufficient === true,
+    message: optionalString(d.message),
+    error: optionalString(d.error),
+    releaseDate: optionalString(d.releaseDate),
+    manufacturer: optionalString(d.manufacturer),
+    description: optionalString(d.description),
+    priceRangeLow: optionalNumber(d.priceRangeLow),
+    priceRangeHigh: optionalNumber(d.priceRangeHigh),
+    note: optionalString(d.note)
+  };
+}
+
 type MiniGameId = 'battle' | 'whack' | 'just' | 'sort' | 'flash';
 type DifficultyId = 'normal' | 'hard' | 'veryhard' | 'ex';
 
@@ -243,6 +268,16 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
     `${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に選択！（${cfg.clearKills}体撃破でクリア）`
   );
   const [isGameOver, setIsGameOver] = useState<boolean>(false);
+  // リセットのたびに増やし、同じ step のままでもタイマーを張り直すためのカウンタ
+  const [round, setRound] = useState<number>(0);
+
+  // タイマーのコールバックから最新値を読むための ref（依存配列に入れず、タイマーを作り直さない）
+  const gatesRef = useRef<NumberGate[]>(gates);
+  const valueRef = useRef<number>(value);
+  const bestRef = useRef<number>(best);
+  gatesRef.current = gates;
+  valueRef.current = value;
+  bestRef.current = best;
 
   useEffect(() => {
     setValue(1);
@@ -272,13 +307,16 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
       if (remain <= 0) {
         window.clearInterval(timer);
         if (difficulty === 'normal') {
-          const autoGate = gates[0];
-          const nextVal = Math.max(1, autoGate.apply(value));
+          const autoGate = gatesRef.current[0];
+          if (!autoGate) return;
+          const nextVal = Math.max(1, autoGate.apply(valueRef.current));
+          valueRef.current = nextVal;
           setValue(nextVal);
           setStep((prev) => prev + 1);
           setGates(pickBattleGates(cfg.goodCount));
           setLog(`時間切れ自動突入！ ${autoGate.label} → 戦力 ${nextVal}`);
-          if (nextVal > best) {
+          if (nextVal > bestRef.current) {
+            bestRef.current = nextVal;
             setBest(nextVal);
             void recordMiniGameScore('battle', difficulty, nextVal);
           }
@@ -290,7 +328,8 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
     }, 16);
 
     return () => window.clearInterval(timer);
-  }, [step, isGameOver, isBattleTurn, difficulty, cfg.timeLimitMs, cfg.goodCount, gates, value, best]);
+    // gates / value / best は ref 経由で読むので依存配列に入れない（入れると更新のたびにタイマーがリセットされる）
+  }, [step, round, isGameOver, isBattleTurn, difficulty, cfg.timeLimitMs, cfg.goodCount]);
 
   const chooseGate = (gate: NumberGate) => {
     if (isGameOver || isBattleTurn) return;
@@ -344,6 +383,7 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
     setGates(pickBattleGates(cfg.goodCount));
     setTimeLeftMs(cfg.timeLimitMs);
     setIsGameOver(false);
+    setRound((prev) => prev + 1);
     setLog(`${(cfg.timeLimitMs / 1000).toFixed(2)}秒以内に選択！（${cfg.clearKills}体撃破でクリア）`);
   };
 
@@ -1056,7 +1096,9 @@ function WaitingMiniGameHub() {
     setIsRuleScreen(true);
   }, [selectedGame]);
 
+  // 隠しコマンド（Shift + Z）：全ゲームの EX を解放する動作確認用。本番ビルドでは無効にする
   useEffect(() => {
+    if (!import.meta.env.DEV) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.shiftKey && (e.key === 'Z' || e.key === 'z')) {
         let latestUnlocks: DifficultyId[] = ['normal'];
@@ -1372,6 +1414,8 @@ export default function Dashboard() {
   const [hasSearched, setHasSearched] = useState<boolean>(false);
   // #3844: お気に入り登録時に送るキーワード。入力欄の現在の値ではなく、検索を実行した時点の語を保持する。
   const [searchedKeyword, setSearchedKeyword] = useState<string>('');
+  // 検索リクエストの通し番号。最新の番号と一致しない応答は捨てる（リセット時も進めて無効化する）
+  const searchRequestIdRef = useRef<number>(0);
 
   useEffect(() => {
     async function fetchRate() {
@@ -1405,6 +1449,10 @@ export default function Dashboard() {
   const runSearch = async () => {
     if (!keyword.trim()) return;
 
+    // 古いリクエストの応答で新しい結果を上書きしないよう、実行ごとにIDを振る
+    const requestId = ++searchRequestIdRef.current;
+    const isLatest = () => requestId === searchRequestIdRef.current;
+
     setSearchedKeyword(keyword);
     setLoading(true);
     setHasSearched(true);
@@ -1422,6 +1470,7 @@ export default function Dashboard() {
     try {
       // 非2xx・通信失敗・時間切れ（240秒）の場合 api.smartSearch は例外を投げる
       const smartData = await api.smartSearch(keyword, SEARCH_SCOPE);
+      if (!isLatest()) return;
       if (Array.isArray(smartData.results)) {
         detectedIntent = smartData.intent || 'unknown';
         items = smartData.results;
@@ -1429,8 +1478,10 @@ export default function Dashboard() {
         setSmartError(true);
       }
     } catch (err) {
+      if (!isLatest()) return;
       setSmartError(true);
     }
+    if (!isLatest()) return;
 
     try {
       // 非2xx は例外になる。2xx でも error キーを含む応答は採用しない（#3544）
@@ -1443,11 +1494,13 @@ export default function Dashboard() {
     } catch (err) {
       auctions = {};
     }
+    if (!isLatest()) return;
 
     setIntent(detectedIntent);
     setSmartItems(items);
     setAuctionUrls(auctions);
     await favoritesLoading;
+    if (!isLatest()) return;
     setLoading(false);
     setActiveTab(detectedIntent === 'auction' ? 'panelAuction' : 'panelCurrent');
 
@@ -1464,7 +1517,7 @@ export default function Dashboard() {
 
     try {
       const data = await api.marketPrice(keyword);
-      setMarketResult(data);
+      setMarketResult(toMarketPriceResult(data));
     } catch (err: any) {
       // サーバーのエラー（400・429・500など）はその文を、通信失敗・時間切れは api.js の文を表示する
       setMarketResult({
@@ -1600,6 +1653,8 @@ export default function Dashboard() {
           type="button"
           onClick={() => {
             // 入力欄・検索結果・検索した語・相場の結果・通知をすべて初期状態に戻す（詳細設計書 6.2節）
+            searchRequestIdRef.current += 1; // 実行中の検索の応答を無効にする
+            setLoading(false);
             setKeyword('');
             setHasSearched(false);
             setSmartItems([]);
@@ -1678,7 +1733,7 @@ export default function Dashboard() {
             <div className="mb-5 rounded-xl border-2 border-navy bg-white p-4 shadow-xs">
               {!marketResult.sufficient ? (
                 <div className="text-sm font-bold text-stamp-red">
-                  {marketResult.message || marketResult.error}
+                  {marketResult.message || marketResult.error || MARKET_FALLBACK_MESSAGE}
                 </div>
               ) : (
                 <div>
@@ -1792,7 +1847,7 @@ export default function Dashboard() {
                       const isFav = favoritedUrls.has(item.url);
                       return (
                         <div
-                          key={idx}
+                          key={`${idx}-${item.url}`}
                           className={`mb-2.5 flex items-center justify-between gap-3 rounded-lg border bg-white p-3.5 shadow-xs transition hover:border-navy/50 ${
                             isRisky ? 'border-line border-l-4 border-l-stamp-red' : 'border-line'
                           }`}

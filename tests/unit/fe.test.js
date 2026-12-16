@@ -112,9 +112,9 @@ async function main() {
   let threw = false; try { await api.login('a', 'b'); } catch { threw = true; }
   rec('FE-13', `例外=${threw}、localStorage=${fmt([...G.localStorage._m.keys()])}`, threw && G.localStorage._m.size === 0);
   F = makeFetch(() => resp(200, {}));
-  await api.signup('e@x', 'p'); await api.register('e@x', 'p');
+  await api.signup('e@x', 'p');
   const ok14 = F.calls.every((k) => k.url.endsWith('/api/signup') && k.opts.method === 'POST' && k.opts.body === JSON.stringify({ email: 'e@x', password: 'p' }));
-  rec('FE-14', F.calls.map((k) => `${k.opts.method} ${k.url} ${k.opts.body}`).join(' / '), ok14 && F.calls.length === 2);
+  rec('FE-14', F.calls.map((k) => `${k.opts.method} ${k.url} ${k.opts.body}`).join(' / '), ok14 && F.calls.length === 1 && api.register === undefined);
   F = makeFetch(() => resp(200, {}));
   await api.auctionUrls('A&B', 'domestic'); c = F.calls[0];
   rec('FE-15', `${c.opts.method} ${c.url}`, c.url.endsWith('/api/search?keyword=A%26B&scope=domestic') && c.opts.method === 'GET');

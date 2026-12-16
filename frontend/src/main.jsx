@@ -12,5 +12,5 @@ if (rootElement) {
     </React.StrictMode>
   );
 } else {
-  console.error("Root element #root not found in popup.html");
+  console.error("Root element #root not found");
 }

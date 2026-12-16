@@ -390,10 +390,20 @@ app.get('/api/search', (req, res) => {
 
 app.get('/api/exchange-rate', async (req, res) => {
   try {
-    const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+    const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD', {
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) {
+      throw new Error(`為替APIが HTTP ${response.status} を返しました`);
+    }
     const data = await response.json();
-    res.json({ usdToJpy: data.rates.JPY });
+    const jpy = data?.rates?.JPY;
+    if (typeof jpy !== 'number' || !Number.isFinite(jpy)) {
+      throw new Error('為替APIの応答に JPY の数値がありません');
+    }
+    res.json({ usdToJpy: jpy });
   } catch (err) {
+    console.error('[exchange-rate]', err?.name, err?.message);
     res.status(500).json({ error: '為替レートの取得に失敗しました' });
   }
 });
@@ -475,7 +485,8 @@ async function fetchDomainAgeDays(domain) {
         reason = `HTTP ${response.status}`;
       } else {
         const data = await response.json();
-        const registration = (data.events || []).find(e => e.eventAction === 'registration');
+        const events = data && Array.isArray(data.events) ? data.events : [];
+        const registration = events.find(e => e && typeof e === 'object' && e.eventAction === 'registration');
         if (registration && registration.eventDate) {
           const registered = new Date(registration.eventDate);
           if (!isNaN(registered.getTime())) {
@@ -569,6 +580,85 @@ function sanitizeSmartResults(results) {
     }));
 }
 
+// ---- AIの応答テキストから JSON オブジェクトを安全に取り出す ----
+// 以前は /\{[\s\S]*\}/ で「最初の { から最後の } まで」を丸ごと取り出していたため、
+// 前後の説明文に { } が含まれると壊れた JSON になっていた。
+// ここでは ```json フェンス → 文字列リテラルを考慮した括弧の対応づけ の順に候補を探し、
+// JSON.parse できて、かつ validate を満たす最初のオブジェクトを返す。見つからなければ null。
+function extractJsonObject(text, validate = () => true) {
+  if (typeof text !== 'string' || text.length === 0) return null;
+
+  const tryParse = (candidate) => {
+    try {
+      const value = JSON.parse(candidate);
+      if (value && typeof value === 'object' && !Array.isArray(value) && validate(value)) return value;
+    } catch (err) {
+      // 次の候補へ
+    }
+    return null;
+  };
+
+  const fence = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = fence.exec(text)) !== null) {
+    const found = tryParse(m[1].trim());
+    if (found) return found;
+  }
+
+  for (let start = text.indexOf('{'); start !== -1; start = text.indexOf('{', start + 1)) {
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) {
+          const found = tryParse(text.slice(start, i + 1));
+          if (found) return found;
+          break;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+// 相場チェックの応答を検証して型をそろえる。妥当でなければ null（キャッシュも返却もしない）
+function sanitizeMarketPrice(result) {
+  if (!result || typeof result !== 'object' || typeof result.sufficient !== 'boolean') return null;
+  const toText = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const toPrice = (v) => {
+    const n = typeof v === 'string' ? Number(v.replace(/[,，円\s]/g, '')) : v;
+    return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+  };
+
+  if (!result.sufficient) {
+    return { sufficient: false, message: toText(result.message, 300) || 'キーワード不足、正式な商品名を入力してください' };
+  }
+
+  const low = toPrice(result.priceRangeLow);
+  const high = toPrice(result.priceRangeHigh);
+  if (low === null || high === null) return null;
+  return {
+    sufficient: true,
+    releaseDate: toText(result.releaseDate, 100),
+    manufacturer: toText(result.manufacturer, 200),
+    description: toText(result.description, 1000),
+    priceRangeLow: Math.min(low, high),
+    priceRangeHigh: Math.max(low, high),
+    note: toText(result.note, 500)
+  };
+}
+
 app.post('/api/smart-search', aiLimiterPerMinute, aiLimiterPerHour, async (req, res) => {
   const { text } = req.body;
   const scope = normalizeScope(req.body.scope);
@@ -637,12 +727,11 @@ ${scopeInstruction}
     if (!textBlock || !textBlock.text) {
       throw new Error('Claudeからテキスト応答が得られませんでした');
     }
-    const jsonMatch = textBlock.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
+    const result = extractJsonObject(textBlock.text, (v) => Array.isArray(v.results));
+    if (!result) {
       console.error('JSON抽出失敗。Claudeの生の返答:', textBlock.text);
       throw new Error('JSON形式の応答が見つかりませんでした');
     }
-    const result = JSON.parse(jsonMatch[0]);
 
     if (Array.isArray(result.results)) {
       // #3549: AIの応答の各項目を検証する。URLが http・https でないものは除き、型をそろえる
@@ -714,11 +803,13 @@ app.post('/api/market-price', aiLimiterPerMinute, aiLimiterPerHour, async (req, 
     if (!textBlock || !textBlock.text) {
       throw new Error('Claudeからテキスト応答が得られませんでした');
     }
-    const jsonMatch = textBlock.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      throw new Error('JSON形式の応答が見つかりませんでした');
+    const parsed = extractJsonObject(textBlock.text, (v) => typeof v.sufficient === 'boolean');
+    const result = sanitizeMarketPrice(parsed);
+    if (!result) {
+      // 構造が不正な応答はキャッシュせず、エラーとして返す
+      console.error('相場の応答が不正です。Claudeの生の返答:', textBlock.text);
+      throw new Error('相場の応答の形式が正しくありません');
     }
-    const result = JSON.parse(jsonMatch[0]);
 
     cacheSet(cacheKey, result);
     res.json(result);
@@ -854,7 +945,11 @@ app.post('/api/login', async (req, res) => {
 });
 
 app.post('/api/logout', requireJsonContentType, (req, res) => {
-  req.session.destroy(() => {
+  req.session.destroy((err) => {
+    if (err) {
+      console.error('[logout] セッションの破棄に失敗しました:', err);
+      return res.status(500).json({ error: 'ログアウトに失敗しました' });
+    }
     res.json({ message: 'ログアウトしました' });
   });
 });
@@ -928,20 +1023,25 @@ app.get('/api/favorites', async (req, res) => {
   }
 });
 
+const PG_INT_MAX = 2147483647;
 app.delete('/api/favorites/:id', requireJsonContentType, async (req, res) => {
   const userId = getAuthenticatedUserId(req);
   if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
   }
-  // id は正の整数のみ（数字以外は DB のエラーで500になっていた。単体テスト AP-114）
-  if (!/^[1-9][0-9]{0,9}$/.test(req.params.id) || Number(req.params.id) > 2147483647) {
+  // id は 1〜2147483647（PostgreSQL の INTEGER の上限）の整数のみ
+  // （数字以外は DB のエラーで500になっていた。単体テスト AP-114・AP-115）
+  // 先頭が0・小数・指数表記（1e3）・空白などは、数値に変換する前に文字の形で弾く
+  const rawId = req.params.id;
+  const id = /^[1-9]\d*$/.test(rawId) ? Number(rawId) : NaN;
+  if (!Number.isSafeInteger(id) || id < 1 || id > PG_INT_MAX) {
     return res.status(400).json({ error: 'IDが不正です' });
   }
 
   try {
     await query(
       'DELETE FROM favorites WHERE id = $1 AND user_id = $2',
-      [req.params.id, userId]
+      [id, userId]
     );
     res.json({ message: '削除しました' });
   } catch (err) {

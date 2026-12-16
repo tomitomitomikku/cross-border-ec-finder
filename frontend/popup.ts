@@ -20,6 +20,53 @@ interface MarketPriceResponse {
   note?: string;
 }
 
+// ---- DOM ヘルパー（innerHTML を使わず textContent で組み立てる） ----
+
+/** http: / https: のURLだけを返す。それ以外（javascript: 等）は null */
+function toSafeHttpUrl(value: string): string | null {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function createDiv(className: string | null, text: string): HTMLDivElement {
+  const div = document.createElement('div');
+  if (className) div.className = className;
+  div.textContent = text;
+  return div;
+}
+
+function createPriceError(text: string): HTMLDivElement {
+  return createDiv('priceCard priceError', text);
+}
+
+async function addFavorite(button: HTMLButtonElement, keyword: string, targetUrl: string, siteName: string) {
+  try {
+    const favRes = await fetch(`${API_BASE}/api/favorites`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ keyword, url: targetUrl, siteName })
+    });
+
+    if (favRes.ok) {
+      button.textContent = '♥';
+      button.disabled = true;
+    } else if (favRes.status === 401) {
+      const loginNotice = document.getElementById('loginNotice');
+      if (loginNotice) loginNotice.style.display = 'block';
+    } else {
+      const data = await favRes.json().catch(() => null);
+      alert((data && typeof data.error === 'string' && data.error) || 'エラーが発生しました');
+    }
+  } catch (err) {
+    alert('通信エラーが発生しました');
+  }
+}
+
 // 現在のタブのタイトルを取得し、検索キーワードとして綺麗に整形してセット
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   let rawTitle = tabs[0]?.title || '';
@@ -54,55 +101,44 @@ document.getElementById('searchBtn')?.addEventListener('click', async () => {
       throw new Error('検索APIの応答がありません');
     }
 
-    const urls: Record<string, string> = await res.json();
+    const urls: Record<string, unknown> = await res.json();
 
     const resultsDiv = document.getElementById('results');
     if (!resultsDiv) return;
-    resultsDiv.innerHTML = '';
+    resultsDiv.replaceChildren();
 
     for (const key in urls) {
+      const siteName = siteNames[key] || key;
+      const rawUrl = urls[key];
+      const safeUrl = typeof rawUrl === 'string' ? toSafeHttpUrl(rawUrl) : null;
+
       const card = document.createElement('div');
       card.className = 'card';
-      const siteName = siteNames[key] || key;
-      const url = urls[key];
-      
-      card.innerHTML = `
-        <a href="${url}" target="_blank" rel="noopener noreferrer">${siteName}</a>
-        <button class="heartBtn" data-url="${url}" data-site="${siteName}">♡</button>
-      `;
+
+      if (!safeUrl) {
+        // http/https 以外のURLはリンクにしない
+        const label = document.createElement('span');
+        label.textContent = siteName;
+        card.appendChild(label);
+        resultsDiv.appendChild(card);
+        continue;
+      }
+
+      const link = document.createElement('a');
+      link.href = safeUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = siteName;
+
+      const heartBtn = document.createElement('button');
+      heartBtn.className = 'heartBtn';
+      heartBtn.type = 'button';
+      heartBtn.textContent = '♡';
+      heartBtn.addEventListener('click', () => addFavorite(heartBtn, keyword, safeUrl, siteName));
+
+      card.append(link, heartBtn);
       resultsDiv.appendChild(card);
     }
-
-    // お気に入りボタンのイベント付与
-    document.querySelectorAll('.heartBtn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const button = btn as HTMLButtonElement;
-        const targetUrl = button.dataset.url || '';
-        const siteName = button.dataset.site || '';
-
-        try {
-          const favRes = await fetch(`${API_BASE}/api/favorites`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ keyword, url: targetUrl, siteName })
-          });
-
-          if (favRes.ok) {
-            button.textContent = '♥';
-            button.disabled = true;
-          } else if (favRes.status === 401) {
-            const loginNotice = document.getElementById('loginNotice');
-            if (loginNotice) loginNotice.style.display = 'block';
-          } else {
-            const data = await favRes.json();
-            alert(data.error || 'エラーが発生しました');
-          }
-        } catch (err) {
-          alert('通信エラーが発生しました');
-        }
-      });
-    });
   } catch (err) {
     alert('検索処理に失敗しました');
   }
@@ -121,7 +157,7 @@ document.getElementById('marketBtn')?.addEventListener('click', async () => {
   marketBtn.classList.add('loading');
   marketBtn.textContent = '調査中…';
   marketBtn.disabled = true;
-  priceResultDiv.innerHTML = '';
+  priceResultDiv.replaceChildren();
 
   try {
     const res = await fetch(`${API_BASE}/api/market-price`, {
@@ -130,24 +166,34 @@ document.getElementById('marketBtn')?.addEventListener('click', async () => {
       credentials: 'include',
       body: JSON.stringify({ text: keyword })
     });
-    const data: MarketPriceResponse = await res.json();
+    const data: unknown = await res.json().catch(() => null);
+    const body = (data && typeof data === 'object' ? data : {}) as Partial<MarketPriceResponse>;
 
-    if (!data.sufficient) {
-      priceResultDiv.innerHTML = `<div class="priceCard priceError">${data.message || data.error || '相場情報を取得できませんでした'}</div>`;
+    if (!res.ok) {
+      // サーバーエラー（500等）は「相場不足」と区別して表示する
+      priceResultDiv.replaceChildren(
+        createPriceError(body.error || `相場の取得に失敗しました（${res.status}）。`)
+      );
+    } else if (body.sufficient !== true) {
+      priceResultDiv.replaceChildren(
+        createPriceError(body.message || body.error || '相場情報を取得できませんでした。')
+      );
     } else {
-      const low = data.priceRangeLow?.toLocaleString() ?? '0';
-      const high = data.priceRangeHigh?.toLocaleString() ?? '0';
-      priceResultDiv.innerHTML = `
-        <div class="priceCard">
-          <div class="priceMeta">発売時期: ${data.releaseDate || '不明'} / 発売元: ${data.manufacturer || '不明'}</div>
-          <div>${data.description || ''}</div>
-          <div class="priceRange">${low}円 〜 ${high}円</div>
-          <div class="priceMeta">${data.note || ''}</div>
-        </div>
-      `;
+      const low = typeof body.priceRangeLow === 'number' ? body.priceRangeLow.toLocaleString() : '0';
+      const high = typeof body.priceRangeHigh === 'number' ? body.priceRangeHigh.toLocaleString() : '0';
+
+      const card = document.createElement('div');
+      card.className = 'priceCard';
+      card.append(
+        createDiv('priceMeta', `発売時期: ${body.releaseDate || '不明'} / 発売元: ${body.manufacturer || '不明'}`),
+        createDiv(null, body.description || ''),
+        createDiv('priceRange', `${low}円 〜 ${high}円`),
+        createDiv('priceMeta', body.note || '')
+      );
+      priceResultDiv.replaceChildren(card);
     }
   } catch (err) {
-    priceResultDiv.innerHTML = '<div class="priceCard priceError">相場の取得に失敗しました。</div>';
+    priceResultDiv.replaceChildren(createPriceError('相場の取得に失敗しました。'));
   }
 
   marketBtn.classList.remove('loading');
