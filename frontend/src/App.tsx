@@ -75,7 +75,8 @@ export default function App() {
             path="/dashboard"
             element={<RequireAuth><Dashboard /></RequireAuth>}
           />
-          <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
+          {/* トップは公開（要件定義書 FR-09 v1.1）。解説記事・検索・相場チェック・ミニゲームはログインなしで使える */}
+          <Route path="/" element={<Dashboard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
