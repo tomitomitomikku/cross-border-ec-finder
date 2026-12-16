@@ -126,9 +126,10 @@ export default function MyPage() {
         setFavorites(Array.isArray(data) ? data : []);
       } catch (err: any) {
         if (err?.status === 401) {
-          // 未ログイン（セッション切れ）のときだけログイン画面へ
-          alert('ログインが必要です');
-          navigate('/login');
+          // 未ログイン（セッション切れ）のときだけログイン画面へ。
+          // 画面のガード（RequireAuth）も同時にログイン画面へ移すため、ダイアログは出さない
+          // （出すと「ログインが必要です」が2回続けて出ていた。結合テスト IT-23、チームの決定 C-5）
+          navigate('/login', { replace: true });
           return;
         }
         // 500 など 401 以外のエラー・通信失敗・時間切れはこの画面でエラーを表示する
