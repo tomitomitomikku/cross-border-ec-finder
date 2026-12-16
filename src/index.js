@@ -1114,6 +1114,22 @@ const LOWER_IS_BETTER_GAMES = new Set(['just']);
 // スコアの上限（指摘事項_17 SEC-07）。score 列は INTEGER のため、これを超える値は保存できない
 const MAX_SCORE = 2147483647;
 
+// ゲームごとの上限（ふつうに遊んで出せない値は400で拒否する）。
+// 転売ヤー叩き（whack）だけは、画面のルールから最大値が決まる：制限時間10秒のあいだに
+// spawnIntervalMs ごとに最大3体が出て、1体あたり最大15点（偽サイト）。
+// 最大 = (floor(10000 / spawnIntervalMs) + 1) × 3 × 15（+1 はタイマーのずれの余裕）。
+// 画面の WHACK_CONFIG（frontend/src/pages/Dashboard.tsx）を変えたら、ここも合わせて変える。
+// 数字バトル（×3 を選び続けると上限なく増える）・高速仕分け・瞬間暗算（続ける限り伸びる）・
+// 1.00秒目押し（小さいほど良く、0 も出せる）は、ルールから最大値が決まらないため MAX_SCORE だけで見る。
+const WHACK_SPAWN_INTERVAL_MS = { normal: 850, hard: 650, veryhard: 500, ex: 360 };
+function maxScoreFor(gameId, difficulty) {
+  if (gameId === 'whack') {
+    const interval = WHACK_SPAWN_INTERVAL_MS[difficulty];
+    return (Math.floor(10000 / interval) + 1) * 3 * 15;
+  }
+  return MAX_SCORE;
+}
+
 function isBetterScore(gameId, candidate, currentBest) {
   if (currentBest === null || currentBest === undefined) return true;
   if (LOWER_IS_BETTER_GAMES.has(gameId)) {
@@ -1138,7 +1154,7 @@ app.post('/api/minigame-scores', requireJsonContentType, scoreLimiter, async (re
     !VALID_DIFFICULTIES.has(difficulty) ||
     !Number.isFinite(numericScore) ||
     numericScore < 0 ||
-    numericScore > MAX_SCORE
+    numericScore > maxScoreFor(gameId, difficulty)
   ) {
     return res.status(400).json({ error: '不正なスコアデータです' });
   }

@@ -130,6 +130,18 @@ async function main() {
   x = await call('POST', '/api/minigame-scores', { headers: { ...JSON_H, ...bearer(7) }, body: JSON.stringify({ gameId: 'battle', difficulty: 'normal', score: 2147483648 }) });
   rec('RV-10', `${x.status}`, x.status === 400, 'INTEGER の上限（2147483647）を超えるスコアは400');
 
+  // ---- RV-17〜18：転売ヤー叩きのゲームごとの上限
+  state.handler = (sql) => /ON CONFLICT/.test(sql) ? { rows: [{ score: 540, inserted: true }] } : { rows: [] };
+  x = await call('POST', '/api/minigame-scores', { headers: { ...JSON_H, ...bearer(7) }, body: JSON.stringify({ gameId: 'whack', difficulty: 'normal', score: 540 }) });
+  const okMax = x.status;
+  x = await call('POST', '/api/minigame-scores', { headers: { ...JSON_H, ...bearer(7) }, body: JSON.stringify({ gameId: 'whack', difficulty: 'normal', score: 541 }) });
+  rec('RV-17', `540→${okMax}、541→${x.status}`, okMax === 200 && x.status === 400, '転売ヤー叩き NORMAL は、ルール上の最大（(floor(10000/850)+1)×3×15＝540点）までは保存し、超えると400');
+  x = await call('POST', '/api/minigame-scores', { headers: { ...JSON_H, ...bearer(7) }, body: JSON.stringify({ gameId: 'whack', difficulty: 'ex', score: 1260 }) });
+  const exMax = x.status;
+  x = await call('POST', '/api/minigame-scores', { headers: { ...JSON_H, ...bearer(7) }, body: JSON.stringify({ gameId: 'battle', difficulty: 'normal', score: 2147483647 }) });
+  rec('RV-18', `whack EX 1260→${exMax}、battle 2147483647→${x.status}`, exMax === 200 && x.status === 200, '難易度ごとの上限（EX は1260点）。数字バトルは INTEGER の上限まで受け付ける');
+  state.handler = () => ({ rows: [] });
+
   // ---- RV-11〜12：ログイン・新規登録の Content-Type（SEC-03①）
   x = await call('POST', '/api/login', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'email=a%40b.c&password=x' });
   rec('RV-11', `${x.status}`, x.status === 415, 'フォーム形式のログインは415（ログインCSRF対策）');

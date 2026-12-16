@@ -143,9 +143,13 @@ function unlockDifficulty(gameId: MiniGameId, targetDiff: DifficultyId): Difficu
   }
 }
 
+// サーバーが保存できるスコアの上限（score 列の INTEGER の上限。サーバーの MAX_SCORE と同じ）
+const MAX_SCORE = 2147483647;
+
 async function recordMiniGameScore(gameId: MiniGameId, difficulty: DifficultyId, score: number) {
   if (!Number.isFinite(score) || score < 0) return;
-  const cleanScore = Math.round(score);
+  // 数字バトルは ×3 を選び続けると上限なく増えるため、上限で止めて送る（超えると400で保存されない）
+  const cleanScore = Math.min(Math.round(score), MAX_SCORE);
 
   const currentMap = readLocalBestMap();
   const prevBest = currentMap[gameId]?.[difficulty];
@@ -312,7 +316,7 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
         if (difficulty === 'normal') {
           const autoGate = gatesRef.current[0];
           if (!autoGate) return;
-          const nextVal = Math.max(1, autoGate.apply(valueRef.current));
+          const nextVal = Math.min(MAX_SCORE, Math.max(1, autoGate.apply(valueRef.current)));
           valueRef.current = nextVal;
           setValue(nextVal);
           setStep((prev) => prev + 1);
@@ -336,7 +340,8 @@ function NumberGateBattleGame({ difficulty, onUnlockNext }: GameProps) {
 
   const chooseGate = (gate: NumberGate) => {
     if (isGameOver || isBattleTurn) return;
-    const nextValue = Math.max(1, gate.apply(value));
+    // 戦力は上限（MAX_SCORE）で止める。止めないとスコアが保存されず、表示の数字も精度を失う
+    const nextValue = Math.min(MAX_SCORE, Math.max(1, gate.apply(value)));
     setValue(nextValue);
     setStep((prev) => prev + 1);
     setGates(pickBattleGates(cfg.goodCount));
