@@ -1,33 +1,33 @@
 [
  {
   "id": "FE-01",
-  "actual": "null",
+  "actual": "getAuthToken=undefined、setAuthToken=undefined、残っていたauthToken=null",
   "pass": true,
-  "note": ""
+  "note": "JWTの保存・読み出しの関数はない。読み込み時に、以前の版が保存したトークンを消す"
  },
  {
   "id": "FE-02",
-  "actual": "getAuthToken=\"abc\"、localStorage.authToken=\"abc\"",
+  "actual": "localStorage=[]",
   "pass": true,
-  "note": ""
+  "note": "ログインの応答の token を保存しない"
  },
  {
   "id": "FE-03",
-  "actual": "null→null、''→null",
+  "actual": "Authorizationの有無=false",
   "pass": true,
-  "note": ""
+  "note": "localStorage にトークンがあっても送らない"
  },
  {
   "id": "FE-04",
-  "actual": "Authorization=Bearer tok、credentials=include、Content-Type=application/json",
+  "actual": "method=GET、credentials=include、Content-Type=undefined",
   "pass": true,
-  "note": ""
+  "note": "GET は Cookie を送り、Content-Type は付けない"
  },
  {
   "id": "FE-05",
-  "actual": "Authorizationの有無=false",
+  "actual": "POST http://localhost:3000/api/logout、Content-Type=application/json",
   "pass": true,
-  "note": ""
+  "note": "本文がなくても application/json を付ける（CSRF対策）"
  },
  {
   "id": "FE-06",
@@ -37,43 +37,43 @@
  },
  {
   "id": "FE-07",
-  "actual": "message=エラーが発生しました",
+  "actual": "message=サーバーでエラーが発生しました（500）、status=500",
   "pass": true,
   "note": ""
  },
  {
   "id": "FE-08",
-  "actual": "例外 SyntaxError: Unexpected token < in JSON（status は付かない: undefined）",
+  "actual": "message=サーバーでエラーが発生しました（502）、status=502、data={}",
   "pass": true,
-  "note": "例外は発生する。ただし JSON の解析エラーがそのまま出るため、画面のメッセージは汎用にならない"
+  "note": "HTMLのエラーページでも status が付く（以前は SyntaxError で status が付かなかった）"
  },
  {
   "id": "FE-09",
-  "actual": "getAuthToken=\"t1\"",
+  "actual": "戻り値={}",
   "pass": true,
   "note": ""
  },
  {
   "id": "FE-10",
-  "actual": "getAuthToken=\"keep\"",
+  "actual": "message=通信エラーが発生しました。、status=undefined、timeout=false",
   "pass": true,
   "note": ""
  },
  {
   "id": "FE-11",
-  "actual": "例外=true、トークン=\"keep\"",
+  "actual": "timeout=true、status=undefined、message=応答に時間がかかっています。しばらくしてからもう一度お試しください。",
   "pass": true,
   "note": ""
  },
  {
   "id": "FE-12",
-  "actual": "POST http://localhost:3000/api/logout、トークン=null",
+  "actual": "上限(ms)=[240000,240000,90000]",
   "pass": true,
-  "note": ""
+  "note": "検索・相場チェックは240秒、それ以外は90秒"
  },
  {
   "id": "FE-13",
-  "actual": "例外=true、トークン=null",
+  "actual": "例外=true、localStorage=[]",
   "pass": true,
   "note": ""
  },
@@ -91,7 +91,7 @@
  },
  {
   "id": "FE-16",
-  "actual": "DELETE http://localhost:3000/api/favorites/5",
+  "actual": "DELETE http://localhost:3000/api/favorites/5、Content-Type=application/json",
   "pass": true,
   "note": ""
  },
@@ -106,6 +106,12 @@
   "actual": "https://x.example/api/me",
   "pass": true,
   "note": ""
+ },
+ {
+  "id": "FE-19",
+  "actual": "POST http://localhost:3000/api/minigame-scores / GET http://localhost:3000/api/minigame-ranking?gameId=just&difficulty=ex",
+  "pass": true,
+  "note": "ミニゲームの関数（2026-12-15 に追加）"
  },
  {
   "id": "FE-20",
@@ -171,7 +177,7 @@
   "id": "FE-30",
   "actual": "ローカル=100、送信=POST http://localhost:3000/api/minigame-scores {\"gameId\":\"battle\",\"difficulty\":\"normal\",\"score\":100}",
   "pass": true,
-  "note": "送信ヘッダ: {\"Content-Type\":\"application/json\"}（Authorization なし。Cookie のみで認証）"
+  "note": "送信ヘッダ: {\"Content-Type\":\"application/json\"}（api.submitMiniGameScore 経由。Authorization なし、Cookie のみで認証）"
  },
  {
   "id": "FE-31",
