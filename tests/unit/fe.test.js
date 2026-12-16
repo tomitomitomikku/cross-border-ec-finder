@@ -1,7 +1,12 @@
 // フロントエンドの関数を取り出し、localStorage と fetch を差し替えて実行する
 const fs = require('fs');
 const path = require('path');
-let ts; try { ts = require('typescript'); } catch { ts = require('/opt/npm-tools/node_modules/typescript'); }
+// typescript は frontend の devDependencies に入れてある（npm test のため）。見つからなければ従来の場所を探す
+let ts;
+for (const candidate of ['typescript', path.join(__dirname, '../../frontend/node_modules/typescript'), '/opt/npm-tools/node_modules/typescript']) {
+  try { ts = require(candidate); break; } catch { /* 次の候補へ */ }
+}
+if (!ts) throw new Error('typescript が見つかりません。frontend で npm ci を実行してください');
 const FE = path.join(__dirname, '../../frontend');
 
 const results = [];
