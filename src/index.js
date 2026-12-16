@@ -5,6 +5,7 @@ const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { pool, query, initDatabase } = require('./db');
 const Anthropic = require('@anthropic-ai/sdk');
 const { rateLimit } = require('express-rate-limit');
@@ -97,7 +98,20 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(session({
+// ---- 基本のセキュリティヘッダー（指摘事項_17 SEC-05） ----
+// API は JSON しか返さないため、CSP は何も読み込ませない設定にする（画面側のヘッダーは frontend/vercel.json）
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+  if (isProduction) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+const sessionMiddleware = session({
   store: new pgSession({
     pool,
     tableName: 'session',
@@ -113,7 +127,29 @@ app.use(session({
     sameSite: isProduction ? 'none' : 'lax',
     maxAge: 7 * 24 * 60 * 60 * 1000
   }
-}));
+});
+
+// ---- DB 停止中の縮退（指摘事項_17 ERR-02③） ----
+// セッションは PostgreSQL に保存しているため、DB が止まるとセッションの読み込みが失敗し、
+// 以前はログイン中の利用者がログイン不要のAPI（検索・相場チェックなど）まで500になっていた。
+// ログイン不要のAPIだけは、セッションを読めなくても「未ログイン」として処理を続ける。
+const SESSION_OPTIONAL_ROUTES = new Set([
+  'GET /api/search',
+  'POST /api/smart-search',
+  'POST /api/market-price',
+  'GET /api/exchange-rate',
+  'GET /api/minigame-ranking'
+]);
+app.use((req, res, next) => {
+  sessionMiddleware(req, res, (err) => {
+    if (err && SESSION_OPTIONAL_ROUTES.has(`${req.method} ${req.path}`)) {
+      console.error('[session] 読み込みに失敗したため、未ログインとして続けます:', err && err.message);
+      req.session = undefined;
+      return next();
+    }
+    next(err);
+  });
+});
 
 // 旧画面（src/public/）はReact版に置き換え済みのため配信しない（基本設計書 7.5節）
 
@@ -138,10 +174,11 @@ function envInt(name, fallback) {
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
-function makeLimiter({ windowMs, limit, skip }) {
+function makeLimiter({ windowMs, limit, skip, skipSuccessfulRequests = false }) {
   return rateLimit({
     windowMs,
     limit,
+    skipSuccessfulRequests,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     skip,
@@ -169,6 +206,19 @@ const aiLimiterPerHour = makeLimiter({
 const signupLimiter = makeLimiter({
   windowMs: 60 * 60 * 1000,
   limit: envInt('RATE_LIMIT_SIGNUP_PER_HOUR', 5)
+});
+// ログインの IP 単位の上限（指摘事項_17 SEC-04）。「IP＋メールアドレス」の4回ロックに加えて、
+// 同じIPから多数のアドレスへ試すパスワードスプレーを止める。成功したログインは数えない
+// （教室など同じ回線で大勢がログインしても、正しく入れた人は制限に近づかない）
+const loginLimiter = makeLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: envInt('RATE_LIMIT_LOGIN_FAILURES_PER_HOUR', 30),
+  skipSuccessfulRequests: true
+});
+// ミニゲームのスコア送信の上限（指摘事項_17 SEC-07）
+const scoreLimiter = makeLimiter({
+  windowMs: 60 * 1000,
+  limit: envInt('RATE_LIMIT_SCORE_PER_MINUTE', 30)
 });
 
 // ==========================================================
@@ -820,7 +870,7 @@ app.post('/api/market-price', aiLimiterPerMinute, aiLimiterPerHour, async (req, 
 });
 
 // ---- 認証・お気に入り等（PostgreSQL + JWT） ----
-app.post('/api/signup', signupLimiter, async (req, res) => {
+app.post('/api/signup', requireJsonContentType, signupLimiter, async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'メールアドレスとパスワードが必要です' });
@@ -858,7 +908,7 @@ app.post('/api/signup', signupLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/login', async (req, res) => {
+app.post('/api/login', requireJsonContentType, loginLimiter, async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'メールアドレスとパスワードが必要です' });
@@ -1039,10 +1089,14 @@ app.delete('/api/favorites/:id', requireJsonContentType, async (req, res) => {
   }
 
   try {
-    await query(
+    const result = await query(
       'DELETE FROM favorites WHERE id = $1 AND user_id = $2',
       [id, userId]
     );
+    // 他人のお気に入り・存在しないIDは消えていないので404（指摘事項_17 ERR-02②）
+    if (!result || result.rowCount === 0) {
+      return res.status(404).json({ error: 'お気に入りが見つかりません' });
+    }
     res.json({ message: '削除しました' });
   } catch (err) {
     console.error('[favorites:delete]', err);
@@ -1057,6 +1111,9 @@ const VALID_GAME_IDS = new Set(['battle', 'whack', 'just', 'sort', 'flash']);
 const VALID_DIFFICULTIES = new Set(['normal', 'hard', 'veryhard', 'ex']);
 const LOWER_IS_BETTER_GAMES = new Set(['just']);
 
+// スコアの上限（指摘事項_17 SEC-07）。score 列は INTEGER のため、これを超える値は保存できない
+const MAX_SCORE = 2147483647;
+
 function isBetterScore(gameId, candidate, currentBest) {
   if (currentBest === null || currentBest === undefined) return true;
   if (LOWER_IS_BETTER_GAMES.has(gameId)) {
@@ -1065,7 +1122,7 @@ function isBetterScore(gameId, candidate, currentBest) {
   return candidate > currentBest;
 }
 
-app.post('/api/minigame-scores', requireJsonContentType, async (req, res) => {
+app.post('/api/minigame-scores', requireJsonContentType, scoreLimiter, async (req, res) => {
   const userId = getAuthenticatedUserId(req);
   if (!userId) {
     return res.status(401).json({ error: 'ログインが必要です' });
@@ -1080,7 +1137,8 @@ app.post('/api/minigame-scores', requireJsonContentType, async (req, res) => {
     !VALID_GAME_IDS.has(gameId) ||
     !VALID_DIFFICULTIES.has(difficulty) ||
     !Number.isFinite(numericScore) ||
-    numericScore < 0
+    numericScore < 0 ||
+    numericScore > MAX_SCORE
   ) {
     return res.status(400).json({ error: '不正なスコアデータです' });
   }
@@ -1088,37 +1146,45 @@ app.post('/api/minigame-scores', requireJsonContentType, async (req, res) => {
   const cleanScore = Math.round(numericScore);
 
   try {
+    // 同時に送られても500にならないよう、1文の UPSERT で原子的に保存する（指摘事項_17 ERR-02①）
+    // 既存の記録より良いときだけ更新し、xmax = 0 なら新規の行（初スコア）
+    const better = LOWER_IS_BETTER_GAMES.has(gameId)
+      ? 'EXCLUDED.score < minigame_scores.score'
+      : 'EXCLUDED.score > minigame_scores.score';
     const { rows } = await query(
+      `INSERT INTO minigame_scores (user_id, game_id, difficulty, score, updated_at)
+       VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+       ON CONFLICT (user_id, game_id, difficulty)
+       DO UPDATE SET score = EXCLUDED.score, updated_at = CURRENT_TIMESTAMP
+       WHERE ${better}
+       RETURNING score, (xmax = 0) AS inserted`,
+      [userId, gameId, difficulty, cleanScore]
+    );
+
+    if (rows[0]) {
+      return rows[0].inserted
+        ? res.json({ message: '初スコアを記録しました', bestScore: rows[0].score, updated: true })
+        : res.json({ message: '自己ベストを更新しました', bestScore: rows[0].score, updated: true });
+    }
+
+    // 更新されなかった＝既存の記録のほうが良い
+    const { rows: current } = await query(
       'SELECT score FROM minigame_scores WHERE user_id = $1 AND game_id = $2 AND difficulty = $3',
       [userId, gameId, difficulty]
     );
-    const existing = rows[0];
-
-    if (!existing) {
-      await query(
-        `INSERT INTO minigame_scores (user_id, game_id, difficulty, score, updated_at)
-         VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)`,
-        [userId, gameId, difficulty, cleanScore]
-      );
-      return res.json({ message: '初スコアを記録しました', bestScore: cleanScore, updated: true });
-    }
-
-    if (isBetterScore(gameId, cleanScore, existing.score)) {
-      await query(
-        `UPDATE minigame_scores
-         SET score = $1, updated_at = CURRENT_TIMESTAMP
-         WHERE user_id = $2 AND game_id = $3 AND difficulty = $4`,
-        [cleanScore, userId, gameId, difficulty]
-      );
-      return res.json({ message: '自己ベストを更新しました', bestScore: cleanScore, updated: true });
-    }
-
-    return res.json({ message: '自己ベスト維持', bestScore: existing.score, updated: false });
+    return res.json({ message: '自己ベスト維持', bestScore: current[0] ? current[0].score : cleanScore, updated: false });
   } catch (err) {
     console.error('[minigame-scores]', err);
     res.status(500).json({ error: 'スコア保存に失敗しました' });
   }
 });
+
+// ランキングの匿名名（例：Player-3fa2c1）。同じ人は毎回同じ名前になるが、
+// 秘密鍵入りのハッシュなので、名前から userId やメールアドレスは逆算できない
+function anonymousPlayerName(userId) {
+  const digest = crypto.createHmac('sha256', SESSION_SECRET).update(`ranking:${userId}`).digest('hex');
+  return `Player-${digest.slice(0, 6)}`;
+}
 
 app.get('/api/minigame-ranking', async (req, res) => {
   const gameId = req.query.gameId;
@@ -1134,11 +1200,9 @@ app.get('/api/minigame-ranking', async (req, res) => {
       `
       SELECT
         m.user_id,
-        u.email,
         m.score,
         m.updated_at
       FROM minigame_scores m
-      JOIN users u ON u.id = m.user_id
       WHERE m.game_id = $1 AND m.difficulty = $2
       ORDER BY m.score ${orderDir}, m.updated_at ASC
       LIMIT 5
@@ -1146,17 +1210,15 @@ app.get('/api/minigame-ranking', async (req, res) => {
       [gameId, difficulty]
     );
 
-    const ranking = rows.map((row, idx) => {
-      const rawName = String(row.email || 'user').split('@')[0];
-      const displayName = rawName.length > 12 ? `${rawName.slice(0, 12)}…` : rawName;
-      return {
-        rank: idx + 1,
-        userId: row.user_id,
-        displayName,
-        score: row.score,
-        updatedAt: row.updated_at
-      };
-    });
+    // メールアドレスや userId は返さない（指摘事項_17 SEC-01）。表示名は匿名名、本人かどうかは isMe だけ
+    const viewerId = getAuthenticatedUserId(req);
+    const ranking = rows.map((row, idx) => ({
+      rank: idx + 1,
+      displayName: anonymousPlayerName(row.user_id),
+      isMe: viewerId !== null && Number(viewerId) === Number(row.user_id),
+      score: row.score,
+      updatedAt: row.updated_at
+    }));
 
     res.json({ gameId, difficulty, ranking });
   } catch (err) {
