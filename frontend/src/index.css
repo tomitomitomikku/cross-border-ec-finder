@@ -27,6 +27,15 @@
   box-sizing: border-box;
 }
 
+/* 日本語の改行位置（Redmine #2594 画面デザインの最終調整）。
+   見出し・ボタン・リンク・短い案内文（.wrap-phrase）は、単語の途中で改行せず文節の区切りで改行し、行の長さをそろえる。
+   word-break: auto-phrase は Chrome・Edge が対応。未対応のブラウザ（Safari・Firefox）では今までどおりの改行になる。
+   解説記事などの長い本文は、右端がそろって読みやすいため対象にしない */
+h1, h2, h3, h4, h5, h6, button, label, a, .wrap-phrase {
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+
 body {
   font-family: 'Noto Sans JP', sans-serif;
   background-color: var(--paper);

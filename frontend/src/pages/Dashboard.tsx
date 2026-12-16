@@ -1868,7 +1868,7 @@ export default function Dashboard() {
 
           {hasSearched && !loading && !smartError && (
             <div>
-              <p className="my-2 text-xs text-ink/70">
+              <p className="wrap-phrase my-2 text-xs text-ink/70">
                 {intentLabels[intent] || intentLabels.unknown}
               </p>
 
@@ -1920,7 +1920,7 @@ export default function Dashboard() {
               {activeTab === 'panelCurrent' && (
                 <div className="pt-4">
                   {overseasShown && (
-                    <div className="mb-3 rounded-md border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <div className="wrap-phrase mb-3 rounded-md border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                       海外サイトは、アクセスすると日本版のサイトに自動で転送される場合があります。転送された場合は、ページ内の国・地域の設定から切り替えてください。
                     </div>
                   )}
@@ -1953,7 +1953,7 @@ export default function Dashboard() {
                             </a>
                             <div className="mt-1 flex flex-wrap items-center gap-2">
                               <span
-                                className={`rounded-sm px-2 py-0.5 text-xs font-medium ${
+                                className={`wrap-phrase rounded-sm px-2 py-0.5 text-xs font-medium ${
                                   isRisky
                                     ? 'bg-stamp-red/10 font-bold text-stamp-red'
                                     : 'bg-emerald-100 text-emerald-800'
@@ -1968,11 +1968,11 @@ export default function Dashboard() {
                               )}
                             </div>
                             {item.trustReason && (
-                              <div className="mt-1 text-xs text-ink/70">判定理由: {item.trustReason}</div>
+                              <div className="wrap-phrase mt-1 text-xs text-ink/70">判定理由: {item.trustReason}</div>
                             )}
                             {/* #3843: 客観指標で risky に引き上げた場合は、その旨と根拠を表示する */}
                             {item.trustAdjusted && (
-                              <div className="mt-1 rounded-sm bg-stamp-red/5 px-2 py-1 text-xs text-stamp-red">
+                              <div className="wrap-phrase mt-1 rounded-sm bg-stamp-red/5 px-2 py-1 text-xs text-stamp-red">
                                 <div className="font-bold">客観的な指標から「信頼性の低いサイト」に引き上げました</div>
                                 {Array.isArray(item.trustEvidence) && item.trustEvidence.length > 0 && (
                                   <ul className="mt-0.5 list-disc pl-4">
