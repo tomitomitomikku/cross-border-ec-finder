@@ -1491,6 +1491,11 @@ export default function Dashboard() {
     let items: SmartItem[] = [];
     let auctions: Record<string, string> = {};
     const favoritesLoading = loadFavoritedUrls(); // #3846: 検索と並行して読み込む
+    // 「過去の相場」のリンクはすぐ作れるため、AI検索の完了を待たずに並行して取りに行く（指摘事項_23 ERR-04）。
+    // 非2xx は例外になる。2xx でも error キーを含む応答は採用しない（#3544）
+    const auctionsLoading: Promise<Record<string, string>> = api.auctionUrls(keyword, SEARCH_SCOPE)
+      .then((data: any) => (data && typeof data === 'object' && !Array.isArray(data) && !('error' in data) ? data : {}))
+      .catch(() => ({}));
 
     try {
       // 非2xx・通信失敗・時間切れ（240秒）の場合 api.smartSearch は例外を投げる
@@ -1511,17 +1516,7 @@ export default function Dashboard() {
     }
     if (!isLatest()) return;
 
-    try {
-      // 非2xx は例外になる。2xx でも error キーを含む応答は採用しない（#3544）
-      const data = await api.auctionUrls(keyword, SEARCH_SCOPE);
-      if (data && typeof data === 'object' && !Array.isArray(data) && !('error' in data)) {
-        auctions = data;
-      } else {
-        auctions = {};
-      }
-    } catch (err) {
-      auctions = {};
-    }
+    auctions = await auctionsLoading;
     if (!isLatest()) return;
 
     setIntent(detectedIntent);

@@ -21,6 +21,7 @@ async function main() {
   delete process.env.DEV_MOCK;
   delete process.env.SESSION_SECRET;
   delete process.env.JWT_SECRET;
+  process.env.ENABLE_BEARER_AUTH = '1'; // このテストは Bearer で本人を表す（指摘事項_23 SEC-01 で既定は無効になった）
   const SECRET = 'kari-no-himitsu-kagi'; // 開発時のフォールバック（index.js と同じ）
 
   // ---- db.js の差し替え。SQL を記録し、応答は handler で決める
