@@ -1799,9 +1799,19 @@ export default function Dashboard() {
         </div>
       ) : (
         <>
-          {marketLoading && (
+          {/* 待ち時間のミニゲームは1つだけ表示する。検索と相場チェックを両方押しても2つ並ばないようにし、
+              片方が先に終わっても、遊んでいるゲームが消えないようにする（同じ位置に1つだけ置く） */}
+          {(loading || marketLoading) && (
             <div className="my-3">
-              <div className="text-sm text-ink/70">相場を調査中です、少々お待ちください…</div>
+              {marketLoading && (
+                <div className="text-sm text-ink/70">相場を調査中です、少々お待ちください…</div>
+              )}
+              {!marketLoading && loading && marketResult && (
+                <div className="text-sm text-ink/70">相場の調査が終わりました（結果はゲームの下に表示しています）。</div>
+              )}
+              {loading && (
+                <div className="text-sm text-ink/70">検索中です、少々お待ちください…</div>
+              )}
               <WaitingMiniGameHub />
             </div>
           )}
@@ -1828,13 +1838,6 @@ export default function Dashboard() {
                   </p>
                 </div>
               )}
-            </div>
-          )}
-
-          {loading && (
-            <div className="my-3">
-              <div className="text-sm text-ink/70">検索中です、少々お待ちください…</div>
-              <WaitingMiniGameHub />
             </div>
           )}
 
