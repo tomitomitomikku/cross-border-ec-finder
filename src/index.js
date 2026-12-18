@@ -241,6 +241,123 @@ function cacheSet(key, value) {
 }
 
 // ==========================================================
+// Claude応答からのJSON抽出・リトライ用ヘルパー
+// ==========================================================
+function stripCodeFences(text) {
+  return String(text || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+function extractJsonObject(rawText) {
+  const cleaned = stripCodeFences(rawText);
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // 前置き・後書きが混ざるケース向けに、最初の `{` から対応する `}` を抽出
+  }
+
+  const start = cleaned.indexOf('{');
+  if (start === -1) {
+    throw new Error('JSON形式の応答が見つかりませんでした');
+  }
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && inString) {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+
+    if (ch === '{') depth++;
+    if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        const candidate = cleaned.slice(start, i + 1);
+        return JSON.parse(candidate);
+      }
+    }
+  }
+
+  throw new Error('JSONオブジェクトの終端が見つかりませんでした');
+}
+
+function extractClaudeText(message) {
+  const textBlocks = (message?.content || [])
+    .filter((block) => block && block.type === 'text' && typeof block.text === 'string')
+    .map((block) => block.text.trim())
+    .filter(Boolean);
+
+  if (textBlocks.length === 0) {
+    throw new Error('Claudeからテキスト応答が得られませんでした');
+  }
+  return textBlocks[textBlocks.length - 1];
+}
+
+async function createClaudeJsonWithRetry({
+  model,
+  maxTokens,
+  tools,
+  prompt,
+  label,
+  maxRetries = 1
+}) {
+  const messages = [{ role: 'user', content: prompt }];
+  let lastRawText = '';
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const message = await anthropic.messages.create({
+      model,
+      max_tokens: maxTokens,
+      ...(attempt === 0 && tools ? { tools } : {}),
+      messages
+    });
+
+    lastRawText = extractClaudeText(message);
+
+    try {
+      return extractJsonObject(lastRawText);
+    } catch (err) {
+      lastError = err;
+      console.error(`[${label}] JSON抽出失敗 (attempt ${attempt + 1}/${maxRetries + 1}):`, lastRawText);
+
+      if (attempt < maxRetries) {
+        messages.push(
+          { role: 'assistant', content: lastRawText },
+          {
+            role: 'user',
+            content:
+              '直前の応答はJSONとして解釈できませんでした。説明文やMarkdown記号は一切含めず、有効なJSONオブジェクトのみを出力してください。'
+          }
+        );
+      }
+    }
+  }
+
+  const upstreamError = new Error(lastError?.message || '不正なJSON応答です');
+  upstreamError.statusCode = 502;
+  upstreamError.rawText = lastRawText;
+  throw upstreamError;
+}
+
+// ==========================================================
 // 開発用ダミーモード
 // ==========================================================
 function buildMockSmartSearch(text, scope) {
@@ -599,13 +716,13 @@ app.post('/api/smart-search', aiLimiterPerMinute, aiLimiterPerHour, async (req, 
   }
 
   try {
-    const message = await anthropic.messages.create({
+    const result = await createClaudeJsonWithRetry({
       model: CLAUDE_MODEL,
-      max_tokens: 3500,
+      maxTokens: 3500,
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: WEB_SEARCH_MAX_USES }],
-      messages: [{
-        role: 'user',
-        content: `ユーザーが次の商品を探しています: 「${text}」
+      label: 'smart-search',
+      maxRetries: 1,
+      prompt: `ユーザーが次の商品を探しています: 「${text}」
 
 ${scopeInstruction}
 
@@ -621,7 +738,7 @@ ${scopeInstruction}
 
 また、各サイトについて、日本国内向けのサイトなら "domestic"、海外のサイトなら "overseas" を region に入れてください。
 
-最後に、必ず以下のJSON形式のみで回答してください(他の文章は含めない):
+前置き・解説・コードブロックは一切書かず、必ず以下のJSON形式のみで回答してください:
 
 {
   "keyword": "検索に使ったキーワード",
@@ -630,19 +747,7 @@ ${scopeInstruction}
     {"title": "サイト名や商品名", "url": "URL", "snippet": "簡単な説明(自分の言葉で)", "trust": "trusted または unknown または risky", "trustReason": "その判定にした理由(1文)", "region": "domestic または overseas"}
   ]
 }`
-      }]
     });
-
-    const textBlock = message.content.find(block => block.type === 'text');
-    if (!textBlock || !textBlock.text) {
-      throw new Error('Claudeからテキスト応答が得られませんでした');
-    }
-    const jsonMatch = textBlock.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error('JSON抽出失敗。Claudeの生の返答:', textBlock.text);
-      throw new Error('JSON形式の応答が見つかりませんでした');
-    }
-    const result = JSON.parse(jsonMatch[0]);
 
     if (Array.isArray(result.results)) {
       // #3549: AIの応答の各項目を検証する。URLが http・https でないものは除き、型をそろえる
@@ -657,10 +762,13 @@ ${scopeInstruction}
     }
 
     cacheSet(cacheKey, result);
-    res.json(result);
+    return res.json(result);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: '検索に失敗しました' });
+    console.error('[smart-search]', err);
+    if (err?.statusCode === 502) {
+      return res.status(502).json({ error: '検索結果の形式が不正でした。時間をおいて再度お試しください' });
+    }
+    return res.status(500).json({ error: '検索に失敗しました' });
   }
 });
 
@@ -685,16 +793,16 @@ app.post('/api/market-price', aiLimiterPerMinute, aiLimiterPerHour, async (req, 
   }
 
   try {
-    const message = await anthropic.messages.create({
+    const result = await createClaudeJsonWithRetry({
       model: CLAUDE_MODEL,
-      max_tokens: 2000,
+      maxTokens: 2000,
       tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: WEB_SEARCH_MAX_USES }],
-      messages: [{
-        role: 'user',
-        content: `ユーザーが次のように入力しました: 「${text}」
+      label: 'market-price',
+      maxRetries: 1,
+      prompt: `ユーザーが次のように入力しました: 「${text}」
 
 十分具体的な商品名かどうか判定し、Web検索で商品概要と取引相場を調べてください。
-必ず以下のJSON形式のみで回答してください:
+前置き・解説・コードブロックは一切書かず、必ず以下のJSON形式のみで回答してください:
 十分具体的な場合:
 {
   "sufficient": true,
@@ -707,24 +815,16 @@ app.post('/api/market-price', aiLimiterPerMinute, aiLimiterPerHour, async (req, 
 }
 不十分な場合:
 {"sufficient": false, "message": "キーワード不足、正式な商品名を入力してください"}`
-      }]
     });
 
-    const textBlock = message.content.find(block => block.type === 'text');
-    if (!textBlock || !textBlock.text) {
-      throw new Error('Claudeからテキスト応答が得られませんでした');
-    }
-    const jsonMatch = textBlock.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      throw new Error('JSON形式の応答が見つかりませんでした');
-    }
-    const result = JSON.parse(jsonMatch[0]);
-
     cacheSet(cacheKey, result);
-    res.json(result);
+    return res.json(result);
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: '相場の取得に失敗しました' });
+    console.error('[market-price]', err);
+    if (err?.statusCode === 502) {
+      return res.status(502).json({ error: '相場データの形式が不正でした。時間をおいて再度お試しください' });
+    }
+    return res.status(500).json({ error: '相場の取得に失敗しました' });
   }
 });
 
