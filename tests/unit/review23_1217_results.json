@@ -13,7 +13,7 @@
   },
   {
     "id": "R23-03",
-    "actual": "新しいsid=Mp2aSgK8…、old-sid を破棄=true、新しいsidを保存=true",
+    "actual": "新しいsid=xDZXlGvs…、old-sid を破棄=true、新しいsidを保存=true",
     "pass": true,
     "note": "ログイン前のセッションID（old-sid）を使い続けず、新しいIDを発行して古いセッションを破棄する"
   },
