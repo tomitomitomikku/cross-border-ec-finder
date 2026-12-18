@@ -13,7 +13,7 @@
   },
   {
     "id": "R23-03",
-    "actual": "新しいsid=7DdGqhs6…、old-sid を破棄=true、新しいsidを保存=true",
+    "actual": "新しいsid=63AmTENF…、old-sid を破棄=true、新しいsidを保存=true",
     "pass": true,
     "note": "ログイン前のセッションID（old-sid）を使い続けず、新しいIDを発行して古いセッションを破棄する"
   },
@@ -25,7 +25,7 @@
   },
   {
     "id": "R23-05",
-    "actual": "200 system=1307文字、userの閉じタグ=1個、userに指示文なし=true",
+    "actual": "200 system=1313文字、userの閉じタグ=1個、userに指示文なし=true",
     "pass": true,
     "note": "検索：指示は system に、入力は user の <user_input> の中だけ。入力中の < > は全角にして、タグを閉じられない"
   },

@@ -11,6 +11,8 @@ import { resolve } from 'path'
 // - <script> の属性の順番・改行・空白に左右されないよう、<script ...>…</script> をすべて調べ、開始タグか中身に
 //   AdSense のドメイン（googlesyndication.com）か adsbygoogle を含むものを、いくつあってもすべて外す。
 // - 外したあとに googlesyndication.com が1つでも残っていたら、ビルドを失敗させる（外したつもりで読み込み続けないため）。
+// - AdSense のタグが1つもないとき（index.html から AdSense を消したあとなど）は、外すものがないだけなので、
+//   警告を出して CSP だけ入れ、ビルドは続ける（指摘事項_31 の再々確認。以前はここでも失敗させていた）。
 // - CSP の <meta> は、文字列の置き換えではなく Vite の tags で <head> の先頭に入れる（<meta charset> の書き方に左右されない）。
 export const ADSENSE_CSP = "script-src 'self'; object-src 'none'; base-uri 'self'"
 const SCRIPT_TAG = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi
@@ -28,11 +30,11 @@ export function adsenseToggle(enabled) {
         removedCount += 1
         return ''
       })
-      if (removedCount === 0) {
-        throw new Error('index.html に AdSense のスクリプトが見つかりません（adsenseToggle）')
-      }
       if (/googlesyndication\.com/i.test(stripped)) {
         throw new Error('AdSense のスクリプトを外したあとも googlesyndication.com が残っています（adsenseToggle）')
+      }
+      if (removedCount === 0) {
+        console.warn('[adsense-toggle] index.html に AdSense のスクリプトがありません。外すものはないため、CSP の meta だけを入れます')
       }
       return {
         html: stripped,

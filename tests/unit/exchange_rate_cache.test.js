@@ -54,50 +54,57 @@ async function main() {
   const quietErr = console.error;
   console.log = () => {};
   console.error = () => {};
-  require(SRC);
-  await ready;
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const get = async () => {
-    const res = await realFetch(base + '/api/exchange-rate');
-    return { status: res.status, data: await res.json() };
-  };
+  // 途中で例外が起きても、差し替えた Date.now・fetch・console・Module._load を必ず元に戻す（指摘事項_31 の再々確認）
+  try {
+    require(SRC);
+    await ready;
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const get = async () => {
+      const res = await realFetch(base + '/api/exchange-rate');
+      return { status: res.status, data: await res.json() };
+    };
 
-  // ---- R31-09：60分の境目
-  let a = await get(); // t=0：取得（150）
-  api.jpy = 152;
-  offset = 59 * MIN;
-  const b = await get(); // 59分：キャッシュ（150）
-  const callsAt59 = api.calls;
-  offset = 61 * MIN;
-  const c = await get(); // 61分：取り直す（152）
-  rec('R31-09', `0分=${a.data.usdToJpy}、59分=${b.data.usdToJpy}（外部APIの呼び出し ${callsAt59}回）、61分=${c.data.usdToJpy}（${api.calls}回）`,
-    a.data.usdToJpy === 150 && b.data.usdToJpy === 150 && callsAt59 === 1 && c.data.usdToJpy === 152 && api.calls === 2,
-    '取得から60分まではキャッシュを返し、60分を過ぎたら外部APIから取り直す');
+    // ---- R31-09：60分の境目
+    let a = await get(); // t=0：取得（150）
+    api.jpy = 152;
+    offset = 59 * MIN;
+    const b = await get(); // 59分：キャッシュ（150）
+    const callsAt59 = api.calls;
+    offset = 61 * MIN;
+    const c = await get(); // 61分：取り直す（152）
+    rec('R31-09', `0分=${a.data.usdToJpy}、59分=${b.data.usdToJpy}（外部APIの呼び出し ${callsAt59}回）、61分=${c.data.usdToJpy}（${api.calls}回）`,
+      a.data.usdToJpy === 150 && b.data.usdToJpy === 150 && callsAt59 === 1 && c.data.usdToJpy === 152 && api.calls === 2,
+      '取得から60分まではキャッシュを返し、60分を過ぎたら外部APIから取り直す');
 
-  // ---- R31-10：期限切れ後に失敗しても、24時間以内の値なら返す
-  api.fail = true;
-  offset = (61 + 70) * MIN; // 最後の取得（61分）から70分後
-  const d = await get();
-  offset = (61 + 23 * 60 + 59) * MIN; // 最後の取得から23時間59分後
-  const e = await get();
-  rec('R31-10', `70分後=${d.status} ${JSON.stringify(d.data)}、23時間59分後=${e.status} ${JSON.stringify(e.data)}`,
-    d.status === 200 && d.data.usdToJpy === 152 && e.status === 200 && e.data.usdToJpy === 152,
-    '外部APIが失敗したとき、最後に取得した値が24時間以内なら、その値を返す（期限切れでも）');
+    // ---- R31-10：期限切れ後に失敗しても、24時間以内の値なら返す
+    api.fail = true;
+    offset = (61 + 70) * MIN; // 最後の取得（61分）から70分後
+    const d = await get();
+    offset = (61 + 23 * 60 + 59) * MIN; // 最後の取得から23時間59分後
+    const e = await get();
+    rec('R31-10', `70分後=${d.status} ${JSON.stringify(d.data)}、23時間59分後=${e.status} ${JSON.stringify(e.data)}`,
+      d.status === 200 && d.data.usdToJpy === 152 && e.status === 200 && e.data.usdToJpy === 152,
+      '外部APIが失敗したとき、最後に取得した値が24時間以内なら、その値を返す（期限切れでも）');
 
-  // ---- R31-11：24時間を過ぎたら500。失敗しても取得の時刻（fetchedAt）は進まない
-  offset = (61 + 24 * 60 + 1) * MIN;
-  const f = await get();
-  api.fail = false;
-  api.jpy = 155;
-  const g = await get();
-  rec('R31-11', `24時間1分後（失敗）=${f.status} ${JSON.stringify(f.data)}、続けて成功=${g.status} ${JSON.stringify(g.data)}`,
-    f.status === 500 && g.status === 200 && g.data.usdToJpy === 155,
-    '最後の取得から24時間を過ぎて失敗したら500。失敗した回は取得の時刻を更新しないため、失敗が続いても古い値を返し続けることはない');
+    // ---- R31-11：24時間を過ぎたら500。失敗しても取得の時刻（fetchedAt）は進まない
+    offset = (61 + 24 * 60 + 1) * MIN;
+    const f = await get();
+    api.fail = false;
+    api.jpy = 155;
+    const g = await get();
+    rec('R31-11', `24時間1分後（失敗）=${f.status} ${JSON.stringify(f.data)}、続けて成功=${g.status} ${JSON.stringify(g.data)}`,
+      f.status === 500 && g.status === 200 && g.data.usdToJpy === 155,
+      '最後の取得から24時間を過ぎて失敗したら500。失敗した回は取得の時刻を更新しないため、失敗が続いても古い値を返し続けることはない');
 
-  console.log = quietLog;
-  console.error = quietErr;
-  server.close();
-  Date.now = realNow;
+  } finally {
+    console.log = quietLog;
+    console.error = quietErr;
+    Date.now = realNow;
+    globalThis.fetch = realFetch;
+    Module._load = origLoad;
+    express.application.listen = origListen;
+    if (server) server.close();
+  }
 
   fs.writeFileSync(path.join(__dirname, 'exchange_rate_cache_results.json'), JSON.stringify(results, null, 2));
   for (const r of results) console.log(`${r.pass ? '○' : '×'} ${r.id} ${r.note} → ${r.actual}`);
