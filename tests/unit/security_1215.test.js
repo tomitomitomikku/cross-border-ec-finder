@@ -29,9 +29,10 @@ function startCheck(env) {
 }
 
 let r = startCheck({ RENDER: 'true' });
-rec('SC-01', `exit=${r.code}`, r.code !== 0 && /SESSION_SECRET・JWT_SECRET/.test(r.out), '本番（RENDER）で両方未設定なら起動しない');
-r = startCheck({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(64) });
-rec('SC-02', `exit=${r.code}`, r.code !== 0 && /JWT_SECRET/.test(r.out), '本番で JWT_SECRET だけ未設定でも起動しない');
+// 指摘事項_31 ERR-02：JWT_SECRET が必須なのは ENABLE_BEARER_AUTH=1 のときだけになった
+rec('SC-01', `exit=${r.code}`, r.code !== 0 && /SESSION_SECRET/.test(r.out) && !/JWT_SECRET/.test(r.out), '本番（RENDER）で SESSION_SECRET が未設定なら起動しない（JWT を止めている間は JWT_SECRET は求めない）');
+r = startCheck({ NODE_ENV: 'production', SESSION_SECRET: 'x'.repeat(64), ENABLE_BEARER_AUTH: '1' });
+rec('SC-02', `exit=${r.code}`, r.code !== 0 && /JWT_SECRET/.test(r.out), '本番で ENABLE_BEARER_AUTH=1 なのに JWT_SECRET が未設定なら起動しない');
 r = startCheck({ RENDER: 'true', SESSION_SECRET: 'a'.repeat(64), JWT_SECRET: 'b'.repeat(64) });
 rec('SC-03', `exit=${r.code}`, r.code === 0 && /STARTED/.test(r.out), '両方設定すれば起動する');
 

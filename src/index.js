@@ -23,8 +23,14 @@ const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.en
 // 秘密鍵（基本設計書 7.1節）。本番で未設定なら起動しない。
 // ソースは公開されているため、固定文字列のまま本番で動くと、誰でもセッションやJWTを偽造できる。
 const DEV_FALLBACK_SECRET = 'kari-no-himitsu-kagi';
+// JWT の発行・Bearer の検証（指摘事項_23 SEC-01）。Web版は Cookie セッションだけを使い、
+// 拡張機能の作り直しは保留のため、既定では止める。拡張機能で使うときだけ ENABLE_BEARER_AUTH=1 にする
+const ENABLE_BEARER_AUTH = process.env.ENABLE_BEARER_AUTH === '1';
 if (isProduction) {
-  const missing = ['SESSION_SECRET', 'JWT_SECRET'].filter((name) => !process.env[name]);
+  // JWT_SECRET が必須なのは JWT を使うときだけ（指摘事項_31 ERR-02）。
+  // JWT を止めている間に JWT_SECRET を消しても起動できるが、ENABLE_BEARER_AUTH=1 にするときは必ず設定する
+  const required = ENABLE_BEARER_AUTH ? ['SESSION_SECRET', 'JWT_SECRET'] : ['SESSION_SECRET'];
+  const missing = required.filter((name) => !process.env[name]);
   if (missing.length > 0) {
     throw new Error(`本番環境では環境変数 ${missing.join('・')} の設定が必要です（固定文字列へのフォールバックは開発時のみ）`);
   }
@@ -34,9 +40,6 @@ const JWT_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || DEV_F
 // ランキングの匿名名に使う鍵（指摘事項_23 SEC-09）。未設定なら従来どおり SESSION_SECRET を使う
 // （今の匿名名を変えないため）。SESSION_SECRET を変える前に、今の値をこちらへ移しておけば匿名名は変わらない
 const DISPLAY_NAME_SECRET = process.env.DISPLAY_NAME_SECRET || SESSION_SECRET;
-// JWT の発行・Bearer の検証（指摘事項_23 SEC-01）。Web版は Cookie セッションだけを使い、
-// 拡張機能の作り直しは保留のため、既定では止める。拡張機能で使うときだけ ENABLE_BEARER_AUTH=1 にする
-const ENABLE_BEARER_AUTH = process.env.ENABLE_BEARER_AUTH === '1';
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
@@ -118,6 +121,14 @@ app.use((req, res, next) => {
 });
 
 const SESSION_COOKIE_NAME = 'connect.sid';
+// セッションCookieの属性（指摘事項_31 SEC-05）。発行（express-session）と削除（ログアウトの clearCookie）で
+// 同じ値を使う。1つでも違うと、ブラウザは別のCookieとして扱い、削除されない
+const SESSION_COOKIE_OPTIONS = Object.freeze({
+  path: '/',
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: isProduction ? 'none' : 'lax'
+});
 const sessionMiddleware = session({
   name: SESSION_COOKIE_NAME,
   store: new pgSession({
@@ -130,9 +141,7 @@ const sessionMiddleware = session({
   saveUninitialized: false,
   proxy: true,
   cookie: {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'none' : 'lax',
+    ...SESSION_COOKIE_OPTIONS,
     maxAge: 7 * 24 * 60 * 60 * 1000
   }
 });
@@ -229,6 +238,14 @@ const scoreLimiter = makeLimiter({
   limit: envInt('RATE_LIMIT_SCORE_PER_MINUTE', 30)
 });
 
+// ログイン不要の GET API（過去の相場のリンク・為替・ランキング）の上限（指摘事項_31 SEC-03）。
+// 普段の使い方では届かない緩い値にし、連打による DB・外部APIの負荷だけを止める。
+// 教室など同じ回線で大勢が使う日は RATE_LIMIT_PUBLIC_PER_MINUTE を大きくする
+const publicLimiter = makeLimiter({
+  windowMs: 60 * 1000,
+  limit: envInt('RATE_LIMIT_PUBLIC_PER_MINUTE', 120)
+});
+
 // ==========================================================
 // JWT トークン認証ヘルパー
 // ==========================================================
@@ -297,8 +314,14 @@ function normalizeScope(value) {
 const responseCache = new Map();
 const CACHE_LIMIT = 200;
 
+// キャッシュのキー（指摘事項_31 SEC-04）。前後の空白を除き、連続する空白（全角の空白を含む）を1つにし、
+// 英字を小文字にそろえる。表記の小さな違いで同じ検索に何度も Claude API を呼ばないようにする
+function normalizeCacheText(text) {
+  return String(text).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 function makeCacheKey(kind, text, scope = '') {
-  return `${kind}|${scope}|${String(text).trim().toLowerCase()}`;
+  return `${kind}|${scope}|${normalizeCacheText(text)}`;
 }
 
 function cacheGet(key) {
@@ -458,7 +481,7 @@ function searchTextError(value, name) {
   return null;
 }
 
-app.get('/api/search', (req, res) => {
+app.get('/api/search', publicLimiter, (req, res) => {
   const keyword = req.query.keyword;
   const scope = normalizeScope(req.query.scope);
   const keywordError = searchTextError(keyword, 'keyword');
@@ -468,7 +491,17 @@ app.get('/api/search', (req, res) => {
   res.json(generateAuctionUrls(keyword, scope));
 });
 
-app.get('/api/exchange-rate', async (req, res) => {
+// 為替レートのキャッシュ（指摘事項_31 SEC-03）。参考表示のため、取得から EXCHANGE_RATE_CACHE_MINUTES 分（既定60分）は
+// 外部APIを呼ばずに同じ値を返す。外部APIが失敗したときは、古い値でも24時間以内なら返す
+const EXCHANGE_RATE_CACHE_MS = envInt('EXCHANGE_RATE_CACHE_MINUTES', 60) * 60 * 1000;
+const EXCHANGE_RATE_STALE_MS = 24 * 60 * 60 * 1000;
+let exchangeRateCache = null; // { usdToJpy, fetchedAt }
+
+app.get('/api/exchange-rate', publicLimiter, async (req, res) => {
+  const now = Date.now();
+  if (exchangeRateCache && now - exchangeRateCache.fetchedAt < EXCHANGE_RATE_CACHE_MS) {
+    return res.json({ usdToJpy: exchangeRateCache.usdToJpy });
+  }
   try {
     const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD', {
       signal: AbortSignal.timeout(8000)
@@ -481,9 +514,13 @@ app.get('/api/exchange-rate', async (req, res) => {
     if (typeof jpy !== 'number' || !Number.isFinite(jpy)) {
       throw new Error('為替APIの応答に JPY の数値がありません');
     }
+    exchangeRateCache = { usdToJpy: jpy, fetchedAt: Date.now() };
     res.json({ usdToJpy: jpy });
   } catch (err) {
     console.error('[exchange-rate]', err?.name, err?.message);
+    if (exchangeRateCache && now - exchangeRateCache.fetchedAt < EXCHANGE_RATE_STALE_MS) {
+      return res.json({ usdToJpy: exchangeRateCache.usdToJpy });
+    }
     res.status(500).json({ error: '為替レートの取得に失敗しました' });
   }
 });
@@ -751,7 +788,7 @@ function wrapUserInput(text) {
   return `<user_input>${safe}</user_input>`;
 }
 
-app.post('/api/smart-search', aiLimiterPerMinute, aiLimiterPerHour, async (req, res) => {
+app.post('/api/smart-search', requireJsonContentType, aiLimiterPerMinute, aiLimiterPerHour, async (req, res) => {
   const { text } = req.body;
   const scope = normalizeScope(req.body.scope);
   const textError = searchTextError(text, 'text');
@@ -848,7 +885,7 @@ ${scopeInstruction}
 });
 
 // ---- FR-12: 相場チェック ----
-app.post('/api/market-price', aiLimiterPerMinute, aiLimiterPerHour, async (req, res) => {
+app.post('/api/market-price', requireJsonContentType, aiLimiterPerMinute, aiLimiterPerHour, async (req, res) => {
   const { text } = req.body;
   const textError = searchTextError(text, 'text');
   if (textError) {
@@ -1049,12 +1086,7 @@ app.post('/api/login', requireJsonContentType, loginLimiter, async (req, res) =>
 
 app.post('/api/logout', requireJsonContentType, (req, res) => {
   // ブラウザ側のセッションCookieも消す（指摘事項_23 SEC-05）。属性は発行時と同じにする
-  const clearSessionCookie = () => res.clearCookie(SESSION_COOKIE_NAME, {
-    path: '/',
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'none' : 'lax'
-  });
+  const clearSessionCookie = () => res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
   if (!req.session) {
     clearSessionCookie();
     return res.json({ message: 'ログアウトしました' });
@@ -1267,7 +1299,7 @@ function anonymousPlayerName(userId) {
   return `Player-${digest.slice(0, 6)}`;
 }
 
-app.get('/api/minigame-ranking', async (req, res) => {
+app.get('/api/minigame-ranking', publicLimiter, async (req, res) => {
   const gameId = req.query.gameId;
   const difficulty = req.query.difficulty || 'normal';
   if (!VALID_GAME_IDS.has(gameId) || !VALID_DIFFICULTIES.has(difficulty)) {

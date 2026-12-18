@@ -1,0 +1,50 @@
+[
+  {
+    "id": "R31-01",
+    "actual": "exit=0 STARTED",
+    "pass": true,
+    "note": "本番で ENABLE_BEARER_AUTH 未設定なら、JWT_SECRET がなくても起動する（SESSION_SECRET は必須のまま。SC-01・SC-02）"
+  },
+  {
+    "id": "R31-02",
+    "actual": "415 {\"error\":\"Content-Type は application/json にしてください\"}、Claude の呼び出し=0回",
+    "pass": true,
+    "note": "/api/smart-search に text/plain で送ると415（Claude API は呼ばない）"
+  },
+  {
+    "id": "R31-03",
+    "actual": "415 {\"error\":\"Content-Type は application/json にしてください\"}",
+    "pass": true,
+    "note": "/api/market-price にフォーム形式で送ると415"
+  },
+  {
+    "id": "R31-04",
+    "actual": "状態=200,200,200、Claude の呼び出し=1回",
+    "pass": true,
+    "note": "前後の空白・連続する空白（全角を含む）・大文字小文字・全角英字の違いは同じキャッシュを使う（JSON の検索は200のまま）"
+  },
+  {
+    "id": "R31-05",
+    "actual": "取得前の失敗=500、成功=200 {\"usdToJpy\":151.5}、2回目=200 {\"usdToJpy\":151.5}、外部APIの呼び出し=2回",
+    "pass": true,
+    "note": "キャッシュがないときの失敗は500。成功した値は60分キャッシュし、2回目は外部APIを呼ばない"
+  },
+  {
+    "id": "R31-06",
+    "actual": "為替 4〜6回目=200,429,429、続けて /api/search=429",
+    "pass": true,
+    "note": "RATE_LIMIT_PUBLIC_PER_MINUTE=4 で、同じIPの5回目から429（為替・過去の相場のリンク・ランキングで合わせて数える）"
+  },
+  {
+    "id": "R31-07",
+    "actual": "発行=HttpOnly; Path=/; SameSite=Lax／削除=HttpOnly; Path=/; SameSite=Lax",
+    "pass": true,
+    "note": "ログインで発行した Cookie と、ログアウトで消す Cookie の属性（Path・HttpOnly・SameSite・Secure）が同じ（期限を除く）"
+  },
+  {
+    "id": "R31-08",
+    "actual": "SESSION_COOKIE_OPTIONS の参照=3箇所、clearCookie の引数=true",
+    "pass": true,
+    "note": "本番（Secure・SameSite=None）でも、発行と削除が同じ定数を使う"
+  }
+]

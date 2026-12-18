@@ -1,7 +1,7 @@
 {
   "scripts": {
     "test": "npm run test:server && npm run test:frontend",
-    "test:server": "node tests/unit/bf.test.js && node tests/unit/security_1215.test.js && node tests/unit/review17_1216.test.js && node tests/unit/review23_1217.test.js",
+    "test:server": "node tests/unit/bf.test.js && node tests/unit/security_1215.test.js && node tests/unit/review17_1216.test.js && node tests/unit/review23_1217.test.js && node tests/unit/review31_1218.test.js",
     "test:frontend": "node tests/unit/fe.test.js"
   },
   "dependencies": {

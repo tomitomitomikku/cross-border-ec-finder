@@ -1470,7 +1470,10 @@ export default function Dashboard() {
   };
 
   // #3906: 検索失敗時の「もう一度検索する」ボタンからも呼べるよう、検索処理本体を分離
-  const runSearch = async () => {
+  // targetKeyword：検索する語。「もう一度検索する」からは、失敗した検索の語（searchedKeyword）を渡す。
+  // 失敗のあとで入力欄を書き換えたり消したりしても、同じ語でやり直せるようにする（指摘事項_31 ERR-01）
+  const runSearch = async (targetKeyword: string = keyword) => {
+    const keyword = targetKeyword;
     if (!keyword.trim()) return;
 
     // 古いリクエストの応答で新しい結果を上書きしないよう、実行ごとにIDを振る
@@ -1848,7 +1851,7 @@ export default function Dashboard() {
               </p>
               <button
                 type="button"
-                onClick={() => runSearch()}
+                onClick={() => runSearch(searchedKeyword || keyword)}
                 className="mt-3 cursor-pointer rounded-md border-0 bg-navy px-4 py-1.5 text-xs font-bold text-paper transition hover:opacity-90"
               >
                 もう一度検索する

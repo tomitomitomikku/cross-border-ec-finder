@@ -1,3 +1,7 @@
+// ⚠ 未使用・ビルド対象外（指摘事項_31 SEC-06）。vite.config.js の入力にも popup.html にも含まれず、配布物には入らない。
+// 今後の課題「タブタイトル取得を React 版ポップアップへ統合」（基本設計書 13.4節）の参考として残している。
+// 統合するときは、このファイルの処理をそのまま使わず、frontend/src/api.js（接続先・上限時間・応答の検証）と
+// URL の検証（frontend/src/utils/url.ts）を通す形に書き直すこと。下の API_BASE のハードコードも使わない。
 const API_BASE = 'https://cross-border-ec-finder.onrender.com';
 
 const siteNames: Record<string, string> = {
