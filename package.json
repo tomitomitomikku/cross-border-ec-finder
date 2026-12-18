@@ -1,8 +1,9 @@
 {
   "scripts": {
-    "test": "npm run test:server && npm run test:frontend",
-    "test:server": "node tests/unit/bf.test.js && node tests/unit/security_1215.test.js && node tests/unit/review17_1216.test.js && node tests/unit/review23_1217.test.js && node tests/unit/review31_1218.test.js",
-    "test:frontend": "node tests/unit/fe.test.js"
+    "test": "npm run test:server && npm run test:frontend && npm run test:build",
+    "test:server": "node tests/unit/bf.test.js && node tests/unit/security_1215.test.js && node tests/unit/review17_1216.test.js && node tests/unit/review23_1217.test.js && node tests/unit/review31_1218.test.js && node tests/unit/exchange_rate_cache.test.js",
+    "test:frontend": "node tests/unit/fe.test.js",
+    "test:build": "node tests/unit/adsense_toggle.test.mjs"
   },
   "dependencies": {
     "connect-pg-simple": "^10.0.0",

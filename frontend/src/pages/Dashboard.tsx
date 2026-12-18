@@ -1472,15 +1472,18 @@ export default function Dashboard() {
   // #3906: 検索失敗時の「もう一度検索する」ボタンからも呼べるよう、検索処理本体を分離
   // targetKeyword：検索する語。「もう一度検索する」からは、失敗した検索の語（searchedKeyword）を渡す。
   // 失敗のあとで入力欄を書き換えたり消したりしても、同じ語でやり直せるようにする（指摘事項_31 ERR-01）
+  // 検索範囲（scope）は画面全体で固定の SEARCH_SCOPE（'global'）を使い、再検索でも同じ。
+  // 地域フィルター（国内・国外・国内外）は、取得した結果の表示だけを絞り込む（再検索で変わらない）
   const runSearch = async (targetKeyword: string = keyword) => {
-    const keyword = targetKeyword;
-    if (!keyword.trim()) return;
+    // 入力欄の state（keyword）と混同しないよう、この関数の中では searchText だけを使う（指摘事項_31 の再確認）
+    const searchText = targetKeyword;
+    if (!searchText.trim()) return;
 
     // 古いリクエストの応答で新しい結果を上書きしないよう、実行ごとにIDを振る
     const requestId = ++searchRequestIdRef.current;
     const isLatest = () => requestId === searchRequestIdRef.current;
 
-    setSearchedKeyword(keyword);
+    setSearchedKeyword(searchText);
     setLoading(true);
     setHasSearched(true);
     setSearchDoneNotice(false);
@@ -1496,13 +1499,13 @@ export default function Dashboard() {
     const favoritesLoading = loadFavoritedUrls(); // #3846: 検索と並行して読み込む
     // 「過去の相場」のリンクはすぐ作れるため、AI検索の完了を待たずに並行して取りに行く（指摘事項_23 ERR-04）。
     // 非2xx は例外になる。2xx でも error キーを含む応答は採用しない（#3544）
-    const auctionsLoading: Promise<Record<string, string>> = api.auctionUrls(keyword, SEARCH_SCOPE)
+    const auctionsLoading: Promise<Record<string, string>> = api.auctionUrls(searchText, SEARCH_SCOPE)
       .then((data: any) => (data && typeof data === 'object' && !Array.isArray(data) && !('error' in data) ? data : {}))
       .catch(() => ({}));
 
     try {
       // 非2xx・通信失敗・時間切れ（240秒）の場合 api.smartSearch は例外を投げる
-      const smartData = await api.smartSearch(keyword, SEARCH_SCOPE);
+      const smartData = await api.smartSearch(searchText, SEARCH_SCOPE);
       if (!isLatest()) return;
       if (Array.isArray(smartData.results)) {
         detectedIntent = smartData.intent || 'unknown';
