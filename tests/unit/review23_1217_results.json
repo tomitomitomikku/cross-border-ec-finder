@@ -1,0 +1,74 @@
+[
+  {
+    "id": "R23-01",
+    "actual": "401 {\"error\":\"未ログインです\"}",
+    "pass": true,
+    "note": "ENABLE_BEARER_AUTH 未設定では、正しい JWT を付けても /api/me は401"
+  },
+  {
+    "id": "R23-02",
+    "actual": "200 {\"message\":\"ログインしました\"}",
+    "pass": true,
+    "note": "ログインの応答に token を含めない（Web版は Cookie セッションだけ）"
+  },
+  {
+    "id": "R23-03",
+    "actual": "新しいsid=Mp2aSgK8…、old-sid を破棄=true、新しいsidを保存=true",
+    "pass": true,
+    "note": "ログイン前のセッションID（old-sid）を使い続けず、新しいIDを発行して古いセッションを破棄する"
+  },
+  {
+    "id": "R23-04",
+    "actual": "200 Set-Cookie=connect.sid=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax",
+    "pass": true,
+    "note": "ログアウトでセッションを破棄し、connect.sid の Cookie を期限切れにして消す"
+  },
+  {
+    "id": "R23-05",
+    "actual": "200 system=1307文字、userの閉じタグ=1個、userに指示文なし=true",
+    "pass": true,
+    "note": "検索：指示は system に、入力は user の <user_input> の中だけ。入力中の < > は全角にして、タグを閉じられない"
+  },
+  {
+    "id": "R23-06",
+    "actual": "200 user=\"ユーザーが次のように入力しました:\\n<user_input>＜b＞Switch＜/b＞</user_input>\"",
+    "pass": true,
+    "note": "相場チェックも同じく system と user を分ける"
+  },
+  {
+    "id": "R23-07",
+    "actual": "上限=3、残り=c,d,e",
+    "pass": true,
+    "note": "上限を超えたら古い記録から消す（LOGIN_ATTEMPT_MAP_LIMIT=3 で確認）"
+  },
+  {
+    "id": "R23-08",
+    "actual": "残り=locked-active,fail-new",
+    "pass": true,
+    "note": "期限の切れたロック・1時間より古い失敗の記録を定期削除で消す"
+  },
+  {
+    "id": "R23-09",
+    "actual": "redirect=manual、ageDays=null、キャッシュ=0",
+    "pass": true,
+    "note": "RDAP の問い合わせは redirect:manual。3xx は「取得できなかった」として扱い、キャッシュもしない"
+  },
+  {
+    "id": "R23-10",
+    "actual": "CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (LOWER(email))",
+    "pass": true,
+    "note": "起動時に users (LOWER(email)) の UNIQUE インデックスを作る"
+  },
+  {
+    "id": "R23-11",
+    "actual": "error=なし、warn=2件",
+    "pass": true,
+    "note": "すでに重複がある DB（23505）でも起動は止めず、警告を出す"
+  },
+  {
+    "id": "R23-12",
+    "actual": "Player-60985a（DISPLAY_NAME_SECRET の値で Player-60985a、SESSION_SECRET なら Player-4f30da）",
+    "pass": true,
+    "note": "DISPLAY_NAME_SECRET を設定すると、匿名名はその鍵で作る（未設定なら SESSION_SECRET。RV-02 で確認）"
+  }
+]

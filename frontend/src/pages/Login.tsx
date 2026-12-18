@@ -137,7 +137,8 @@ export default function Login() {
 
         {isBlocked && (
           <div className="mt-1.5 text-xs font-medium text-stamp-red">
-            試行回数の上限（4回）に達したため、1時間ログインを制限しています。
+            {/* 制限の理由（同じアドレスで4回／同じ回線から1時間30回）はサーバーの文で上に出す（指摘事項_23 ERR-02） */}
+            ログイン試行回数の上限に達したため、一時的にログインを制限しています。
           </div>
         )}
 

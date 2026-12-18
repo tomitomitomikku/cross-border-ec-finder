@@ -64,6 +64,19 @@ async function initDatabase() {
       ADD COLUMN IF NOT EXISTS difficulty TEXT NOT NULL DEFAULT 'normal'
     `);
 
+    // メールアドレスの重複を、大文字・小文字の違いも含めて DB で防ぐ（指摘事項_23 SEC-04）。
+    // 以前の版で大文字・小文字だけが違う行がすでにある DB では作れないため、警告を出して起動は続ける
+    // （その場合は重複を整理してから再起動すると作られる。基本設計書 5.2節）
+    try {
+      await client.query('CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_idx ON users (LOWER(email))');
+    } catch (err) {
+      if (err.code === '23505') {
+        console.warn('[DB] 大文字・小文字だけが違うメールアドレスが登録済みのため、users_email_lower_idx を作れませんでした。重複を整理してください');
+      } else {
+        throw err;
+      }
+    }
+
     console.log('[DB] PostgreSQL テーブルの初期化が完了しました');
   } finally {
     client.release();

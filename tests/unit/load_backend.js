@@ -35,7 +35,8 @@ const exportsList = ['isAllowedOrigin', 'signAuthToken', 'getAuthenticatedUserId
   'normalizeScope', 'makeCacheKey', 'cacheGet', 'cacheSet', 'responseCache', 'CACHE_LIMIT',
   'buildMockSmartSearch', 'buildMockMarketPrice', 'generateAuctionUrls', 'getHostname',
   'getRegistrableDomain', 'analyzeDomain', 'applyObjectiveIndicators', 'rdapCache',
-  'isBetterScore', 'MAX_LOGIN_ATTEMPTS', 'LOGIN_LOCK_SEC'];
+  'isBetterScore', 'MAX_LOGIN_ATTEMPTS', 'LOGIN_LOCK_SEC',
+  'loginAttemptMap', 'setLoginAttempt', 'pruneLoginAttempts', 'LOGIN_ATTEMPT_LIMIT'];
 
 // jsonwebtoken はこの環境に入っていないため、HS256 の sign/verify を同じ約束（expiresIn・exp検査・署名検査）で実装した代替を使う
 function b64u(buf) { return Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); }
@@ -72,10 +73,18 @@ function load({ env = {}, fetchImpl } = {}) {
   const JWT_SECRET = env.JWT_SECRET || env.SESSION_SECRET || 'kari-no-himitsu-kagi';
   const cacheMinutesSetting = Number(env.CACHE_MINUTES ?? 60);
   const CACHE_MINUTES = Number.isFinite(cacheMinutesSetting) ? cacheMinutesSetting : 60;
-  const fn = new Function('jwt', 'fetch', 'JWT_SECRET', 'CACHE_MINUTES', 'console',
+  // 指摘事項_23 SEC-01：Bearer は ENABLE_BEARER_AUTH=1 のときだけ。既存の BF テストは有効にして読み込む（env で上書きできる）
+  const ENABLE_BEARER_AUTH = (env.ENABLE_BEARER_AUTH ?? '1') === '1';
+  const envInt = (name, fallback) => {
+    const value = Number(env[name]);
+    return Number.isInteger(value) && value > 0 ? value : fallback;
+  };
+  // 指摘事項_23 SEC-06：記録の定期削除のタイマーはテストでは動かさない
+  const setIntervalShim = () => ({ unref() {} });
+  const fn = new Function('jwt', 'fetch', 'JWT_SECRET', 'CACHE_MINUTES', 'console', 'ENABLE_BEARER_AUTH', 'envInt', 'setInterval',
     body + `\nreturn { ${exportsList.join(', ')}, setAgeStub: (f) => { __ageStub = f; } };`);
   const quietConsole = { log() {}, error() {}, warn() {} };
-  return fn(jwtShim, fetchImpl || globalThis.fetch, JWT_SECRET, CACHE_MINUTES, quietConsole);
+  return fn(jwtShim, fetchImpl || globalThis.fetch, JWT_SECRET, CACHE_MINUTES, quietConsole, ENABLE_BEARER_AUTH, envInt, setIntervalShim);
 }
 
 module.exports = { load, jwtShim, extractedSource: () => body };
