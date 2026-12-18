@@ -1,0 +1,110 @@
+[
+  {
+    "id": "RV-01",
+    "actual": "{\"gameId\":\"battle\",\"difficulty\":\"normal\",\"ranking\":[{\"rank\":1,\"displayName\":\"Player-4f30da\",\"isMe\":true,\"score\":900,\"updatedAt\":\"2026-12-16\"},{\"rank\":2,\"display",
+    "pass": true,
+    "note": "応答にメールアドレス由来の名前・userId を含まない"
+  },
+  {
+    "id": "RV-02",
+    "actual": "Player-4f30da, Player-7c690b",
+    "pass": true,
+    "note": "表示名は Player-xxxxxx の匿名名で、人ごとに違う"
+  },
+  {
+    "id": "RV-03",
+    "actual": "isMe=true,false",
+    "pass": true,
+    "note": "本人の行だけ isMe=true"
+  },
+  {
+    "id": "RV-04",
+    "actual": "未ログイン isMe=false,false、SQLにemailなし=true",
+    "pass": true,
+    "note": "未ログインでは全員 isMe=false。SQLで email を読まない"
+  },
+  {
+    "id": "RV-05",
+    "actual": "404 {\"error\":\"お気に入りが見つかりません\"}",
+    "pass": true,
+    "note": "他人のID・存在しないID（rowCount=0）は404"
+  },
+  {
+    "id": "RV-06",
+    "actual": "200 {\"message\":\"削除しました\"}",
+    "pass": true,
+    "note": "自分のお気に入りは200"
+  },
+  {
+    "id": "RV-07",
+    "actual": "200 初スコアを記録しました",
+    "pass": true,
+    "note": "1文の UPSERT で保存する（高いほど良いゲーム）"
+  },
+  {
+    "id": "RV-08",
+    "actual": "200 自己ベスト維持 bestScore=120",
+    "pass": true,
+    "note": "更新されないときは「自己ベスト維持」と今の記録を返す（低いほど良いゲームは < で比べる）"
+  },
+  {
+    "id": "RV-09",
+    "actual": "SQLの数=2（1件目: INSERT INTO minigame_scores (user_id, game_id, difficulty, score, updated_at)）",
+    "pass": true,
+    "note": "先に SELECT してから INSERT する手順（競合の原因）をやめ、最初の SQL が UPSERT になっている"
+  },
+  {
+    "id": "RV-10",
+    "actual": "400",
+    "pass": true,
+    "note": "INTEGER の上限（2147483647）を超えるスコアは400"
+  },
+  {
+    "id": "RV-17",
+    "actual": "540→200、541→400",
+    "pass": true,
+    "note": "転売ヤー叩き NORMAL は、ルール上の最大（(floor(10000/850)+1)×3×15＝540点）までは保存し、超えると400"
+  },
+  {
+    "id": "RV-18",
+    "actual": "whack EX 1260→200、battle 2147483647→200",
+    "pass": true,
+    "note": "難易度ごとの上限（EX は1260点）。数字バトルは INTEGER の上限まで受け付ける"
+  },
+  {
+    "id": "RV-11",
+    "actual": "415",
+    "pass": true,
+    "note": "フォーム形式のログインは415（ログインCSRF対策）"
+  },
+  {
+    "id": "RV-12",
+    "actual": "415",
+    "pass": true,
+    "note": "text/plain の新規登録は415"
+  },
+  {
+    "id": "RV-13",
+    "actual": "401,401,401,429",
+    "pass": true,
+    "note": "同じIPから別々のアドレスで3回失敗すると、4回目は429（上限は RATE_LIMIT_LOGIN_FAILURES_PER_HOUR=3 で確認）"
+  },
+  {
+    "id": "RV-14",
+    "actual": "nosniff=nosniff、XFO=DENY、CSP=default-src 'none'; frame-ancestors 'none'",
+    "pass": true,
+    "note": "API の応答に基本のセキュリティヘッダーが付く"
+  },
+  {
+    "id": "RV-15",
+    "actual": "200",
+    "pass": true,
+    "note": "セッションを読めなくても、ログイン不要の検索リンク（/api/search）は200"
+  },
+  {
+    "id": "RV-16",
+    "actual": "500",
+    "pass": true,
+    "note": "ログインが必要なAPIは、今までどおりエラー（500）"
+  }
+]

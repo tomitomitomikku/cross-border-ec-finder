@@ -1,7 +1,12 @@
 // フロントエンドの関数を取り出し、localStorage と fetch を差し替えて実行する
 const fs = require('fs');
 const path = require('path');
-let ts; try { ts = require('typescript'); } catch { ts = require('/opt/npm-tools/node_modules/typescript'); }
+// typescript は frontend の devDependencies に入れてある（npm test のため）。見つからなければ従来の場所を探す
+let ts;
+for (const candidate of ['typescript', path.join(__dirname, '../../frontend/node_modules/typescript'), '/opt/npm-tools/node_modules/typescript']) {
+  try { ts = require(candidate); break; } catch { /* 次の候補へ */ }
+}
+if (!ts) throw new Error('typescript が見つかりません。frontend で npm ci を実行してください');
 const FE = path.join(__dirname, '../../frontend');
 
 const results = [];
@@ -112,9 +117,9 @@ async function main() {
   let threw = false; try { await api.login('a', 'b'); } catch { threw = true; }
   rec('FE-13', `例外=${threw}、localStorage=${fmt([...G.localStorage._m.keys()])}`, threw && G.localStorage._m.size === 0);
   F = makeFetch(() => resp(200, {}));
-  await api.signup('e@x', 'p'); await api.register('e@x', 'p');
+  await api.signup('e@x', 'p');
   const ok14 = F.calls.every((k) => k.url.endsWith('/api/signup') && k.opts.method === 'POST' && k.opts.body === JSON.stringify({ email: 'e@x', password: 'p' }));
-  rec('FE-14', F.calls.map((k) => `${k.opts.method} ${k.url} ${k.opts.body}`).join(' / '), ok14 && F.calls.length === 2);
+  rec('FE-14', F.calls.map((k) => `${k.opts.method} ${k.url} ${k.opts.body}`).join(' / '), ok14 && F.calls.length === 1 && api.register === undefined);
   F = makeFetch(() => resp(200, {}));
   await api.auctionUrls('A&B', 'domestic'); c = F.calls[0];
   rec('FE-15', `${c.opts.method} ${c.url}`, c.url.endsWith('/api/search?keyword=A%26B&scope=domestic') && c.opts.method === 'GET');

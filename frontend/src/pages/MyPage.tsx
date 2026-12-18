@@ -16,8 +16,8 @@ type DifficultyId = 'normal' | 'hard' | 'veryhard' | 'ex';
 
 interface RankingEntry {
   rank: number;
-  userId: number;
-  displayName: string;
+  displayName: string; // 匿名名（Player-xxxxxx）。メールアドレス由来の名前は返らない（指摘事項_17 SEC-01）
+  isMe?: boolean;      // 自分の記録か（サーバーがセッションで判定する。userId は返らない）
   score: number;
   difficulty?: DifficultyId;
   updatedAt: string;
@@ -109,13 +109,15 @@ export default function MyPage() {
   const navigate = useNavigate();
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [favoritesError, setFavoritesError] = useState<string>('');
 
   const [localBestMap, setLocalBestMap] = useState<BestScoreMapV2>(() => readLocalBestV2());
   const [selectedGame, setSelectedGame] = useState<MiniGameId>('battle');
   const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyId>('normal');
   const [ranking, setRanking] = useState<RankingEntry[]>([]);
   const [rankingLoading, setRankingLoading] = useState<boolean>(false);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  // ランキングを取得できなかったときの案内（「まだ登録スコアがない」と区別して表示する）
+  const [rankingError, setRankingError] = useState<string>('');
 
   useEffect(() => {
     async function loadFavorites() {
@@ -123,36 +125,35 @@ export default function MyPage() {
         const data = await api.listFavorites();
         setFavorites(Array.isArray(data) ? data : []);
       } catch (err: any) {
-        if (err?.status) {
-          // サーバーが拒否した（未ログインなど）
-          alert('ログインが必要です');
-          navigate('/login');
+        if (err?.status === 401) {
+          // 未ログイン（セッション切れ）のときだけログイン画面へ。
+          // 画面のガード（RequireAuth）も同時にログイン画面へ移すため、ダイアログは出さない
+          // （出すと「ログインが必要です」が2回続けて出ていた。結合テスト IT-23、チームの決定 C-5）
+          navigate('/login', { replace: true });
           return;
         }
-        console.error('通信エラー:', err);
+        // 500 など 401 以外のエラー・通信失敗・時間切れはこの画面でエラーを表示する
+        console.error('お気に入りの取得に失敗しました:', err);
+        setFavoritesError(
+          err?.status
+            ? `お気に入りを読み込めませんでした（${err.status}）。時間をおいて再度お試しください。`
+            : 'お気に入りを読み込めませんでした。通信状況を確認してください。'
+        );
       } finally {
         setLoading(false);
       }
     }
 
-    async function loadMe() {
-      try {
-        const data = await api.me();
-        setCurrentUserId(data.userId ?? null);
-      } catch {
-        // ignore
-      }
-    }
 
     setLocalBestMap(readLocalBestV2());
     void loadFavorites();
-    void loadMe();
   }, [navigate]);
 
   useEffect(() => {
     let active = true;
     async function fetchRanking() {
       setRankingLoading(true);
+      setRankingError('');
       try {
         const data = await api.miniGameRanking(selectedGame, selectedDifficulty);
         if (active) {
@@ -162,8 +163,16 @@ export default function MyPage() {
           );
           setRanking(filtered);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error('ランキング取得エラー:', err);
+        if (active) {
+          setRanking([]);
+          setRankingError(
+            err?.status
+              ? `ランキングを読み込めませんでした（${err.status}）。時間をおいて再度お試しください。`
+              : 'ランキングを読み込めませんでした。通信状況を確認してください。'
+          );
+        }
       } finally {
         if (active) setRankingLoading(false);
       }
@@ -299,6 +308,8 @@ export default function MyPage() {
 
         {rankingLoading ? (
           <p className="m-0 text-xs text-ink/70">ランキングを読み込み中...</p>
+        ) : rankingError ? (
+          <p className="m-0 text-xs font-bold text-stamp-red">{rankingError}</p>
         ) : ranking.length === 0 ? (
           <p className="m-0 text-xs text-ink/70">
             {activeDiffMeta.label} の登録スコアはまだありません。
@@ -306,10 +317,10 @@ export default function MyPage() {
         ) : (
           <div className="flex flex-col gap-1.5">
             {ranking.map((entry) => {
-              const isMe = currentUserId !== null && entry.userId === currentUserId;
+              const isMe = entry.isMe === true;
               return (
                 <div
-                  key={`${entry.userId}-${entry.rank}`}
+                  key={`${selectedGame}-${selectedDifficulty}-${entry.rank}`}
                   className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs ${
                     isMe
                       ? 'border-stamp-red bg-amber-100/80'
@@ -339,7 +350,11 @@ export default function MyPage() {
 
       {loading && <p className="text-xs text-ink/70">読み込み中...</p>}
 
-      {!loading && favorites.length === 0 && (
+      {!loading && favoritesError && (
+        <p className="text-xs font-bold text-stamp-red">{favoritesError}</p>
+      )}
+
+      {!loading && !favoritesError && favorites.length === 0 && (
         <p className="text-xs text-ink/70">まだお気に入りがありません。</p>
       )}
 

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "AT-01",
+    "actual": "外したあとの googlesyndication=false、meta=script-src 'self'; object-src 'none'; base-uri 'self'、main.jsx は残る=true",
+    "pass": true,
+    "note": "今の index.html（属性が複数行の <script>）から外し、CSP の meta を <head> の先頭に入れる"
+  },
+  {
+    "id": "AT-02",
+    "actual": "残り=false",
+    "pass": true,
+    "note": "属性の順番・改行・大文字の <SCRIPT>・閉じタグの空白が違っても外せる"
+  },
+  {
+    "id": "AT-03",
+    "actual": "残り=false",
+    "pass": true,
+    "note": "読み込みのタグとインラインの push のタグが両方あっても、すべて外す"
+  },
+  {
+    "id": "AT-04",
+    "actual": "tags=[{\"tag\":\"meta\",\"attrs\":{\"http-equiv\":\"Content-Security-Policy\",\"content\":\"script-src 'self'; object-src 'none'; base-uri 'self'\"},\"injectTo\":\"head-prepend\"}]",
+    "pass": true,
+    "note": "<meta charset='utf-8'> のように書き方が違っても、CSP の meta を入れる"
+  },
+  {
+    "id": "AT-05",
+    "actual": "index.html に AdSense のスクリプトが見つかりません（adsenseToggle）",
+    "pass": true,
+    "note": "AdSense のスクリプトが見つからないときは、外したつもりで進まないようビルドを失敗させる"
+  },
+  {
+    "id": "AT-06",
+    "actual": "AdSense のスクリプトを外したあとも googlesyndication.com が残っています（adsenseToggle）",
+    "pass": true,
+    "note": "script 以外にドメインが残る場合もビルドを失敗させる（見落とさない）"
+  },
+  {
+    "id": "AT-07",
+    "actual": "既定=true、ld+json は残る=true",
+    "pass": true,
+    "note": "既定（有効）では index.html を変えない。AdSense 以外の <script> は外さない"
+  },
+  {
+    "id": "AT-08",
+    "actual": "[true,true,false,true]",
+    "pass": true,
+    "note": "'0' のときだけ外す（未設定・'1'・空は読み込む）。PrivacyPolicy.tsx の判定（!== '0'）と同じ"
+  },
+  {
+    "id": "AT-09",
+    "actual": "同じ判定",
+    "pass": true,
+    "note": "プライバシーポリシーの表示も同じ変数を同じ規則で見る"
+  }
+]

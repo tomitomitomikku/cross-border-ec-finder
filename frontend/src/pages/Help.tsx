@@ -16,7 +16,7 @@ export default function Help() {
         <div className="flex gap-2.5">
           <button
             type="button"
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/')}
             className="cursor-pointer rounded-md border-0 bg-navy px-3.5 py-1.5 text-sm font-medium text-paper transition hover:bg-stamp-red"
           >
             検索に戻る

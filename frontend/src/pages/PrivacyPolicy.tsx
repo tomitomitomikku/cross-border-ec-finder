@@ -2,6 +2,10 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePageMeta } from '../usePageMeta';
 
+// AdSense のスクリプトを読み込むか（指摘事項_31 SEC-01・CON-06）。ビルド時の環境変数 VITE_ENABLE_ADSENSE が '0' のときだけ外す。
+// 外したときは、広告を配信していないことをこのページにも表示する（vite.config.js の adsenseToggle と同じ値を見る）
+const ADSENSE_ENABLED = import.meta.env.VITE_ENABLE_ADSENSE !== '0';
+
 interface PrivacyPolicyProps {
   onBack?: () => void;
 }
@@ -17,7 +21,7 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
     if (onBack) {
       onBack();
     } else {
-      navigate('/dashboard');
+      navigate('/');
     }
   };
 
@@ -29,7 +33,7 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
             Item Journal - プライバシーポリシー・免責事項
           </h1>
           <p className="m-0 mt-1 text-xs text-ink/70">
-            最終更新日: 2026年12月9日 / 対象サイト: Item Journal (item-journal.com)
+            最終更新日: 2026年12月18日 / 対象サイト: Item Journal (item-journal.com)
           </p>
         </div>
         <div className="flex gap-2.5">
@@ -57,12 +61,20 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ onBack }) => {
         <p className="m-0 text-sm text-ink">
           Item Journal（以下「当サイト」）では、ユーザー登録・ログイン機能やお問い合わせの際に、メールアドレス等の個人情報をご登録いただく場合があります。取得した個人情報は、アカウント認証、サービス機能の提供、およびお問い合わせへの回答・必要なご連絡のみに利用し、これらの目的以外では利用いたしません。
         </p>
+        <p className="m-0 mt-2.5 text-sm text-ink">
+          また、不正なログインの試行や短時間の大量のアクセスを防ぐため、アクセス元のIPアドレスを、サーバーのメモリ上で一時的に利用します（最長で約1時間。データベースには保存せず、サーバーの再起動で消えます）。ミニゲームのランキングには、メールアドレスではなく、アカウントごとに作った匿名の表示名（Player-xxxxxx）を表示します。
+        </p>
       </section>
 
       <section className="mb-6 rounded-xl border border-line bg-white p-4 shadow-2xs">
         <h2 className="mt-0 border-b-2 border-navy pb-1.5 text-base font-bold text-navy">
           2. 広告の配信および Cookie の利用について（Google AdSense）
         </h2>
+        {!ADSENSE_ENABLED && (
+          <p className="m-0 mb-2.5 rounded-md bg-paper/60 p-2 text-sm text-ink">
+            現在、当サイトでは広告を配信しておらず、Google AdSense のスクリプトも読み込んでいません。今後広告の配信を始める場合は、以下の内容に沿って取り扱います。
+          </p>
+        )}
         <p className="m-0 mb-2.5 text-sm text-ink">
           当サイトでは、第三者配信の広告サービス（Google AdSense）を利用しています。このような広告配信事業者は、ユーザーの興味に応じた商品やサービスの広告を表示するため、当サイトや他サイトへのアクセスに関する情報「Cookie（クッキー）」（氏名、住所、メールアドレス、電話番号は含まれません）を使用することがあります。また、ミニゲームのハイスコアや難易度解放状態などの設定保持のためにブラウザのローカルストレージ（localStorage）を利用する場合があります。
         </p>
