@@ -1,7 +1,7 @@
 [
   {
     "id": "E2E-01",
-    "actual": "トップ表示=True、転送サービスの節へ移動=True、プライバシーの節=5（1. 個人情報の／2. 広告の配信／3. 免責事項（／4. 著作権・知／5. お問い合わ）、IPアドレスの記載・最終更新日・広告ありの表示=True、既定の index.html に AdSense=True、ヘルプへ戻る=True",
+    "actual": "トップ表示=True、転送サービスの節へ移動=True、プライバシーの節=6（1. 決済方法に／2. 関税・消費／3. 怪しいサイ／4. よく使う英／5. 転送サービ／6. Item ）、IPアドレスの記載・最終更新日・広告ありの表示=True、既定の index.html に AdSense=True、ヘルプへ戻る=True",
     "pass": true,
     "note": "為替レートは固定値に差し替え（外部APIに届かないため）"
   },
@@ -67,7 +67,7 @@
   },
   {
     "id": "E2E-12",
-    "actual": "保存={\"message\": \"初スコアを記録しました\", \"bestScore\": 28, \"updated\": true}、結果の誤差=±0.028秒、ランキングの自分の行='#1 Player-eceef8(自分)\\n±0.028秒'",
+    "actual": "保存={\"message\": \"初スコアを記録しました\", \"bestScore\": 30, \"updated\": true}、結果の誤差=±0.030秒、ランキングの自分の行='#1 Player-7c690b(自分)\\n±0.030秒'",
     "pass": true,
     "note": "ランキングの表示名は匿名名（Player-xxxxxx）で、メールアドレスは出ない"
   },
@@ -91,13 +91,13 @@
   },
   {
     "id": "E2E-18",
-    "actual": "/api/search の要求=0.07秒、/api/smart-search の応答=3.09秒（時系列 [('search-req', 0.07), ('smart-start', 0.07), ('smart-res', 3.09)]）",
+    "actual": "/api/search の要求=0.06秒、/api/smart-search の応答=3.08秒（時系列 [('search-req', 0.06), ('smart-start', 0.06), ('smart-res', 3.08)]）",
     "pass": true,
     "note": "過去の相場のリンクを、AI検索の完了を待たずに並行して取りに行く（ERR-04）"
   },
   {
     "id": "E2E-19",
-    "actual": "ログイン中のsid=HeUdnziy…→ログインし直したsid=cSkokZLQ…、古いセッション残り=0、新しいセッションのuserId=7（user2=7）、Bearerだけの /api/me=401、ログアウト後のCookie=None、DBのセッション残り=0",
+    "actual": "ログイン中のsid=Lp-8kYEe…→ログインし直したsid=cJ3EACAr…、古いセッション残り=0、新しいセッションのuserId=9（user2=9）、Bearerだけの /api/me=401、ログアウト後のCookie=None、DBのセッション残り=0",
     "pass": true,
     "note": "ログインのたびにセッションIDを作り直し、ログアウトでCookieも消す（SEC-05）。Bearer は既定で受け付けない（SEC-01）"
   },
