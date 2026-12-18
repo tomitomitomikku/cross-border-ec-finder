@@ -40,9 +40,15 @@ rec('AT-03', r.error || `残り=${/googlesyndication|adsbygoogle/i.test(r.out.ht
 r = run(false, page(`    <script async src="${SRC}"></script>`, "<meta charset='utf-8'>"))
 rec('AT-04', r.error || `tags=${JSON.stringify(r.out.tags)}`, !r.error && r.out.tags.length === 1 && r.out.tags[0].attrs['http-equiv'] === 'Content-Security-Policy', "<meta charset='utf-8'> のように書き方が違っても、CSP の meta を入れる")
 
-// ---- AT-05：AdSense のタグがないときはビルドを失敗させる
+// ---- AT-05：AdSense のタグがないとき（index.html から AdSense を消したあと）はビルドを続け、CSP だけ入れる
+const origWarn = console.warn
+const warned = []
+console.warn = (m) => warned.push(String(m))
 r = run(false, page(''))
-rec('AT-05', r.error || '例外なし', /見つかりません/.test(r.error || ''), 'AdSense のスクリプトが見つからないときは、外したつもりで進まないようビルドを失敗させる')
+console.warn = origWarn
+rec('AT-05', r.error || `例外なし、CSP=${r.out.tags[0].attrs.content}、警告=${warned.length}件`,
+  !r.error && r.out.tags[0].attrs.content === ADSENSE_CSP && warned.some((w) => /AdSense のスクリプトがありません/.test(w)),
+  'AdSense のタグがなければ、外すものがないだけなので、警告を出して CSP を入れ、ビルドは続ける（AdSense を消したあとも VITE_ENABLE_ADSENSE=0 のままで動く）')
 
 // ---- AT-06：script 以外（preconnect など）に googlesyndication が残るときも失敗させる
 r = run(false, page(`    <link rel="preconnect" href="https://pagead2.googlesyndication.com" />\n    <script async src="${SRC}"></script>`))

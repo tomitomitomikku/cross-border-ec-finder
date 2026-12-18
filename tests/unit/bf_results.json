@@ -51,7 +51,7 @@
   "id": "BF-10",
   "actual": "userId=1, exp-iat=604800",
   "pass": true,
-  "note": "TOKEN:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImlhdCI6MTc5NzU2MDg4MiwiZXhwIjoxNzk4MTY1NjgyfQ.4hk12qTDN056WvmDeD5JzQpbZsObc9BNIiMuiR6Zohc"
+  "note": "TOKEN:eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImlhdCI6MTc5NzU2MjgwMSwiZXhwIjoxNzk4MTY3NjAxfQ.JUJF4kQXkXQFsVjM_tLmkvj0sPWW50FxIVAYtqorIY4"
  },
  {
   "id": "BF-11",

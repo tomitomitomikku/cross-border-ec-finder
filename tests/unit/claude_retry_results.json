@@ -1,0 +1,26 @@
+[
+  {
+    "id": "R31-12",
+    "actual": "200、結果=1件、Claude の呼び出し=1回",
+    "pass": true,
+    "note": "前置き・コードブロック付きの応答から JSON を取り出す（リトライしない）"
+  },
+  {
+    "id": "R31-13",
+    "actual": "200、呼び出し=2回、2回目の tools=なし、2回目の system=指示あり、2回目の messages=user→assistant→user",
+    "pass": true,
+    "note": "1回目が JSON でないときは、Web検索なしで1回だけ頼み直す。指示は system のまま、利用者の入力は最初の user の <user_input> だけ（SEC-07）"
+  },
+  {
+    "id": "R31-14",
+    "actual": "502 {\"error\":\"検索結果の形式が不正でした。時間をおいて再度お試しください\"}、呼び出し=2回",
+    "pass": true,
+    "note": "頼み直しても JSON にならなければ、502（検索結果の形式が不正）を返す。3回目は呼ばない"
+  },
+  {
+    "id": "R31-15",
+    "actual": "502 {\"error\":\"相場データの形式が不正でした。時間をおいて再度お試しください\"}、呼び出し=1回",
+    "pass": true,
+    "note": "sufficient はあるが中身の型が違う相場の応答は、sanitizeMarketPrice で弾いて502"
+  }
+]

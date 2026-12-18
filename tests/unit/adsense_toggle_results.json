@@ -25,9 +25,9 @@
   },
   {
     "id": "AT-05",
-    "actual": "index.html に AdSense のスクリプトが見つかりません（adsenseToggle）",
+    "actual": "例外なし、CSP=script-src 'self'; object-src 'none'; base-uri 'self'、警告=1件",
     "pass": true,
-    "note": "AdSense のスクリプトが見つからないときは、外したつもりで進まないようビルドを失敗させる"
+    "note": "AdSense のタグがなければ、外すものがないだけなので、警告を出して CSP を入れ、ビルドは続ける（AdSense を消したあとも VITE_ENABLE_ADSENSE=0 のままで動く）"
   },
   {
     "id": "AT-06",
